@@ -93,31 +93,31 @@
     }
   },
   "govc": {
-    "version": "v0.55.1",
+    "version": "v0.56.2",
     "repo": "vmware/govmomi",
     "binary_name": "govc",
     "archive_format": "tar.gz",
     "assets": {
       "darwin-amd64": {
-        "url": "https://github.com/vmware/govmomi/releases/download/v0.55.1/govc_Darwin_x86_64.tar.gz",
-        "sha256": "69724abccd2a831131a27ac922c353aa0133a0bb0aab498e9f92b39250522a94"
+        "url": "https://github.com/vmware/govmomi/releases/download/v0.56.2/govc_Darwin_x86_64.tar.gz",
+        "sha256": "665233e84940a659596c84e3ce8bb79ec7e1e142f55cb696974b37db45b2a188"
       },
       "darwin-arm64": {
-        "url": "https://github.com/vmware/govmomi/releases/download/v0.55.1/govc_Darwin_arm64.tar.gz",
-        "sha256": "98c30574fc90672084d79eb655f9b15b6feb634ece2fd22bf836bcd24747cf54"
+        "url": "https://github.com/vmware/govmomi/releases/download/v0.56.2/govc_Darwin_arm64.tar.gz",
+        "sha256": "d5b85abf6e2d8ef602aedb35110567d58016edf5bc4ce13f25fb1a4af31957c3"
       },
       "linux-amd64": {
-        "url": "https://github.com/vmware/govmomi/releases/download/v0.55.1/govc_Linux_x86_64.tar.gz",
-        "sha256": "8274a8c9062903c182ca2bf39bbd2c52c5407b827d154b998486c08836d8afb9"
+        "url": "https://github.com/vmware/govmomi/releases/download/v0.56.2/govc_Linux_x86_64.tar.gz",
+        "sha256": "12889f30e42e868487041f6628e9789606c80e13a194fb37c099abffc92d5a59"
       },
       "linux-arm64": {
-        "url": "https://github.com/vmware/govmomi/releases/download/v0.55.1/govc_Linux_arm64.tar.gz",
-        "sha256": "a789d288c8c356ed97797189dae7c50b300d0bcae2a238fd398c65701e3a8a9f"
+        "url": "https://github.com/vmware/govmomi/releases/download/v0.56.2/govc_Linux_arm64.tar.gz",
+        "sha256": "9c34a018300fbb02b943e48f277b9cee8f90ab7a6e6936427ef9f48c1e93af50"
       }
     }
   },
   "kubectl-virt": {
-    "version": "v1.9.0",
+    "version": "v1.10.0",
     "repo": "kubevirt/kubevirt",
     "binary_name": "kubectl-virt",
     "archive_format": "binary",
@@ -130,20 +130,20 @@
     ],
     "assets": {
       "darwin-amd64": {
-        "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.9.0/virtctl-v1.9.0-darwin-amd64",
-        "sha256": "8777a451a7e0e7f7692fe4ad30d5acf4464c439f8fb44eb0069d081eba60c1d7"
+        "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.10.0/virtctl-v1.10.0-darwin-amd64",
+        "sha256": "d3922c0cee0e00a1c72321671316978feafa7db705fa808a6d555664fd0f0715"
       },
       "darwin-arm64": {
-        "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.9.0/virtctl-v1.9.0-darwin-arm64",
-        "sha256": "8527cf7601a6d1a2fa3e8014bacacc9e7dd1a338bc572c74d3734360a344d116"
+        "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.10.0/virtctl-v1.10.0-darwin-arm64",
+        "sha256": "1b740833a3c688843e21cd6edf29c7a31bb67b15848bc55b35e3d70fbb12a2f7"
       },
       "linux-amd64": {
-        "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.9.0/virtctl-v1.9.0-linux-amd64",
-        "sha256": "40ede2ee37c98a1aeed71c9c219616a05247ce2be109e1edddf0477572e8b978"
+        "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.10.0/virtctl-v1.10.0-linux-amd64",
+        "sha256": "a46a344917e7131c5bdebcc186804b16127b9b6606525e39beacfbb9e326e737"
       },
       "linux-arm64": {
-        "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.9.0/virtctl-v1.9.0-linux-arm64",
-        "sha256": "9d9b45d0f09ba2316d255bc629154f293210f803d51ace7995c9f2260999e78e"
+        "url": "https://github.com/kubevirt/kubevirt/releases/download/v1.10.0/virtctl-v1.10.0-linux-arm64",
+        "sha256": "4295a93ec83fef3a236fdc2e2aa2bd45eebafc43070411f370678a21399984a5"
       }
     }
   }
