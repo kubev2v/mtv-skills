@@ -7,6 +7,7 @@
 #   ./tools/update-versions.sh kubectl-mtv v0.4.0      # bump one tool
 #   ./tools/update-versions.sh --all --latest           # bump all tools to latest
 #   ./tools/update-versions.sh --all                    # re-hash current versions
+#   ./tools/update-versions.sh --check                  # list tools with a newer release (one per line: tool current latest)
 
 set -euo pipefail
 
@@ -37,8 +38,15 @@ sha256_of() {
 latest_tag() {
   local repo="$1"
   local response
-  response="$(curl -fsSL "https://api.github.com/repos/${repo}/releases/latest")" \
-    || error "Failed to fetch latest release for ${repo}"
+  local token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+  if [ -n "$token" ]; then
+    response="$(curl -fsSL -H "Authorization: Bearer ${token}" \
+      "https://api.github.com/repos/${repo}/releases/latest")" \
+      || error "Failed to fetch latest release for ${repo} (authenticated via GH_TOKEN/GITHUB_TOKEN)"
+  else
+    response="$(curl -fsSL "https://api.github.com/repos/${repo}/releases/latest")" \
+      || error "Failed to fetch latest release for ${repo} (unauthenticated request — set GH_TOKEN or GITHUB_TOKEN to send an Authorization header and raise the rate limit)"
+  fi
   python3 -c "
 import json, sys
 data = json.loads(sys.argv[1])
@@ -49,15 +57,68 @@ print(tag)
 " "$response" || error "Failed to parse latest release tag for ${repo}"
 }
 
+# --- semver-ish comparison: is $1 (new) strictly newer than $2 (current)? -----
+newer_than() {
+  python3 -c "
+import sys
+
+def parse(v):
+    v = v.lstrip('v').split('-')[0].split('+')[0]
+    parts = (v.split('.') + ['0', '0', '0'])[:3]
+    try:
+        return [int(p) for p in parts]
+    except ValueError:
+        return None
+
+new, cur = parse(sys.argv[1]), parse(sys.argv[2])
+if new is None or cur is None:
+    # Fall back to plain inequality when a tag is not plain vX.Y.Z
+    sys.exit(0 if sys.argv[1] != sys.argv[2] else 1)
+sys.exit(0 if new > cur else 1)
+" "$1" "$2"
+}
+
+# --- check all tools for newer releases ----------------------------------------
+# Prints one line per outdated tool: "<tool> <current> <latest>".
+# Exits 1 (with a helpful message) if any tool cannot be checked.
+check_updates() {
+  local tool repo current latest
+  local entries
+  entries="$(python3 - "$MANIFEST" <<'EOF'
+import json, sys
+with open(sys.argv[1]) as f:
+    data = json.load(f)
+for k in sorted(data.keys()):
+    print(k + '|' + data[k]['version'] + '|' + data[k]['repo'])
+EOF
+)"
+
+  while IFS='|' read -r tool current repo; do
+    [ -n "$tool" ] || continue
+    if ! latest="$(latest_tag "$repo")"; then
+      error "Failed to check ${tool} (repo: ${repo}).
+  Common causes: no network access to api.github.com, GitHub API rate limiting
+  (set GH_TOKEN or GITHUB_TOKEN — the script sends it as an Authorization header,
+  which raises the limit), or a renamed/deleted repository in tools/versions.json.
+  No files were modified."
+    fi
+    if newer_than "$latest" "$current"; then
+      printf '%s %s %s\n' "$tool" "$current" "$latest"
+    else
+      info "$tool is up to date ($current)" >&2
+    fi
+  done <<< "$entries"
+}
+
 # --- resolve the asset URL for a given tool/platform/version ------------------
 resolve_asset_url() {
   local tool="$1" platform="$2" version="$3"
-  python3 -c "
+  python3 - "$MANIFEST" "$tool" "$platform" "$version" <<'EOF'
 import json, sys
 
-tool, platform, version = '$tool', '$platform', '$version'
+manifest, tool, platform, version = sys.argv[1:5]
 
-with open('$MANIFEST') as f:
+with open(manifest) as f:
     data = json.load(f)
 
 entry = data[tool]
@@ -67,7 +128,7 @@ old_version = entry['version']
 # Replace old version with new version in the URL
 new_url = old_url.replace(old_version, version)
 print(new_url)
-"
+EOF
 }
 
 # --- update one tool ----------------------------------------------------------
@@ -75,18 +136,20 @@ update_tool() {
   local tool="$1" new_version="$2"
 
   local repo
-  repo="$(python3 -c "
-import json
-with open('$MANIFEST') as f:
-    print(json.load(f)['$tool']['repo'])
-")"
+  repo="$(python3 - "$MANIFEST" "$tool" <<'EOF'
+import json, sys
+with open(sys.argv[1]) as f:
+    print(json.load(f)[sys.argv[2]]['repo'])
+EOF
+)"
 
   local old_version
-  old_version="$(python3 -c "
-import json
-with open('$MANIFEST') as f:
-    print(json.load(f)['$tool']['version'])
-")"
+  old_version="$(python3 - "$MANIFEST" "$tool" <<'EOF'
+import json, sys
+with open(sys.argv[1]) as f:
+    print(json.load(f)[sys.argv[2]]['version'])
+EOF
+)"
 
   if [ "$new_version" = "--latest" ]; then
     new_version="$(latest_tag "$repo")"
@@ -98,13 +161,14 @@ with open('$MANIFEST') as f:
   tmpdir="$(mktemp -d)"
 
   local platforms
-  platforms="$(python3 -c "
-import json
-with open('$MANIFEST') as f:
+  platforms="$(python3 - "$MANIFEST" "$tool" <<'EOF'
+import json, sys
+with open(sys.argv[1]) as f:
     data = json.load(f)
-for p in data['$tool']['assets']:
+for p in data[sys.argv[2]]['assets']:
     print(p)
-")"
+EOF
+)"
 
   local all_hashes=""
   while IFS= read -r platform; do
@@ -129,22 +193,23 @@ for p in data['$tool']['assets']:
   rm -rf "$tmpdir"
 
   # Apply updates to the manifest (atomic write)
-  python3 -c "
-import json, os, tempfile
+  ALL_HASHES="$(printf '%b' "$all_hashes")" python3 - "$MANIFEST" "$tool" "$new_version" <<'EOF'
+import json, os, sys, tempfile
 
-manifest = '$MANIFEST'
+manifest, tool, new_version = sys.argv[1:4]
+
 with open(manifest) as f:
     data = json.load(f)
 
-data['$tool']['version'] = '$new_version'
+data[tool]['version'] = new_version
 
-hashes_raw = '''$(printf '%b' "$all_hashes")'''.strip()
+hashes_raw = os.environ['ALL_HASHES'].strip()
 for line in hashes_raw.split('\n'):
     if not line.strip():
         continue
     platform, url, sha = line.split('|')
-    data['$tool']['assets'][platform]['url'] = url
-    data['$tool']['assets'][platform]['sha256'] = sha
+    data[tool]['assets'][platform]['url'] = url
+    data[tool]['assets'][platform]['sha256'] = sha
 
 manifest_dir = os.path.dirname(manifest) or '.'
 fd, tmp_path = tempfile.mkstemp(dir=manifest_dir, prefix='.versions.', suffix='.json')
@@ -152,7 +217,7 @@ with os.fdopen(fd, 'w') as f:
     json.dump(data, f, indent=2)
     f.write('\n')
 os.replace(tmp_path, manifest)
-"
+EOF
 
   ok "$tool updated to $new_version"
 }
@@ -179,37 +244,45 @@ if [ $# -eq 0 ]; then
   echo "  $0 <tool> <version>        # update one tool"
   echo "  $0 --all --latest          # update all tools to latest release"
   echo "  $0 --all                   # re-hash current versions"
+  echo "  $0 --check                 # list tools with a newer release"
   echo ""
   echo "Available tools:"
-  python3 -c "
-import json
-with open('$MANIFEST') as f:
+  python3 - "$MANIFEST" <<'EOF'
+import json, sys
+with open(sys.argv[1]) as f:
     data = json.load(f)
 for name, info in sorted(data.items()):
-    print(f'  {name:30s} {info[\"version\"]:12s} ({info[\"repo\"]})')
-"
+    print(f'  {name:30s} {info["version"]:12s} ({info["repo"]})')
+EOF
+  exit 0
+fi
+
+if [ "$1" = "--check" ]; then
+  check_updates
   exit 0
 fi
 
 if [ "$1" = "--all" ]; then
   version_flag="${2:---same}"
-  tools="$(python3 -c "
-import json
-with open('$MANIFEST') as f:
+  tools="$(python3 - "$MANIFEST" <<'EOF'
+import json, sys
+with open(sys.argv[1]) as f:
     data = json.load(f)
 for k in sorted(data.keys()):
     print(k)
-")"
+EOF
+)"
   while IFS= read -r tool; do
     [ -n "$tool" ] || continue
     if [ "$version_flag" = "--latest" ]; then
       update_tool "$tool" "--latest"
     else
-      current="$(python3 -c "
-import json
-with open('$MANIFEST') as f:
-    print(json.load(f)['$tool']['version'])
-")"
+      current="$(python3 - "$MANIFEST" "$tool" <<'EOF'
+import json, sys
+with open(sys.argv[1]) as f:
+    print(json.load(f)[sys.argv[2]]['version'])
+EOF
+)"
       update_tool "$tool" "$current"
     fi
     echo ""

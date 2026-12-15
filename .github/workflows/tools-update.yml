@@ -1,0 +1,34 @@
+name: Nightly tools update
+
+# Every night, check the upstream repos of the tools in tools/versions.json for
+# newer releases. If any are found, bump them (including SHA256 hashes and
+# SHA256SUMS), open a PR labeled "tools-update", and close any previously
+# opened, still-unmerged "tools-update" PRs as superseded (without merging).
+#
+# All logic lives in tools/nightly-update.sh — see that file for the rules
+# (no update -> no PR; identical PR exists -> skip; otherwise create + supersede).
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # 03:17 UTC every day
+  workflow_dispatch:
+
+permissions:
+  contents: write      # push the update branch
+  pull-requests: write # open/close PRs
+
+concurrency:
+  group: tools-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # always start the bump from main, even for manual dispatches on other branches
+      - name: Check for tool updates, bump, open PR, close superseded PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./tools/nightly-update.sh
