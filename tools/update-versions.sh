@@ -7,6 +7,7 @@
 #   ./tools/update-versions.sh kubectl-mtv v0.4.0      # bump one tool
 #   ./tools/update-versions.sh --all --latest           # bump all tools to latest
 #   ./tools/update-versions.sh --all                    # re-hash current versions
+#   ./tools/update-versions.sh --check                  # list tools with a newer release (one per line: tool current latest)
 
 set -euo pipefail
 
@@ -47,6 +48,57 @@ if not tag:
     raise SystemExit('No tag_name in GitHub API response')
 print(tag)
 " "$response" || error "Failed to parse latest release tag for ${repo}"
+}
+
+# --- semver-ish comparison: is $1 (new) strictly newer than $2 (current)? -----
+newer_than() {
+  python3 -c "
+import sys
+
+def parse(v):
+    v = v.lstrip('v').split('-')[0].split('+')[0]
+    parts = (v.split('.') + ['0', '0', '0'])[:3]
+    try:
+        return [int(p) for p in parts]
+    except ValueError:
+        return None
+
+new, cur = parse(sys.argv[1]), parse(sys.argv[2])
+if new is None or cur is None:
+    # Fall back to plain inequality when a tag is not plain vX.Y.Z
+    sys.exit(0 if sys.argv[1] != sys.argv[2] else 1)
+sys.exit(0 if new > cur else 1)
+" "$1" "$2"
+}
+
+# --- check all tools for newer releases ----------------------------------------
+# Prints one line per outdated tool: "<tool> <current> <latest>".
+# Exits 1 (with a helpful message) if any tool cannot be checked.
+check_updates() {
+  local tool repo current latest
+  local entries
+  entries="$(python3 -c "
+import json
+with open('$MANIFEST') as f:
+    data = json.load(f)
+for k in sorted(data.keys()):
+    print(k + '|' + data[k]['version'] + '|' + data[k]['repo'])
+")"
+
+  while IFS='|' read -r tool current repo; do
+    [ -n "$tool" ] || continue
+    if ! latest="$(latest_tag "$repo")"; then
+      error "Failed to check ${tool} (repo: ${repo}).
+  Common causes: no network access to api.github.com, GitHub API rate limiting
+  (set GITHUB_TOKEN/GH_TOKEN with a higher limit), or a renamed/deleted
+  repository in tools/versions.json. No files were modified."
+    fi
+    if newer_than "$latest" "$current"; then
+      printf '%s %s %s\n' "$tool" "$current" "$latest"
+    else
+      info "$tool is up to date ($current)" >&2
+    fi
+  done <<< "$entries"
 }
 
 # --- resolve the asset URL for a given tool/platform/version ------------------
@@ -179,6 +231,7 @@ if [ $# -eq 0 ]; then
   echo "  $0 <tool> <version>        # update one tool"
   echo "  $0 --all --latest          # update all tools to latest release"
   echo "  $0 --all                   # re-hash current versions"
+  echo "  $0 --check                 # list tools with a newer release"
   echo ""
   echo "Available tools:"
   python3 -c "
@@ -188,6 +241,11 @@ with open('$MANIFEST') as f:
 for name, info in sorted(data.items()):
     print(f'  {name:30s} {info[\"version\"]:12s} ({info[\"repo\"]})')
 "
+  exit 0
+fi
+
+if [ "$1" = "--check" ]; then
+  check_updates
   exit 0
 fi
 
