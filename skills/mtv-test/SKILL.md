@@ -18,9 +18,9 @@ inline. No scripts, no `set -euo pipefail`, no traps, no helper functions, no
 exit codes. The human (or the agent, when asked to run it) executes the commands
 and judges the result against the expected output.
 
-**Reference examples** (in the skill repository under `examples/mtv-test/`):
-- `test-mtv-4874.md` — a complete test doc
-- `test-mtv-4874-run-2026-12-16-15.md` — a run-summary report produced after a run
+**Reference examples** (in this skill under `examples/`):
+- `examples/test-mtv-4874.md` — a complete test doc
+- `examples/test-mtv-4874-run-2026-12-16-15.md` — a run-summary report produced after a run
 
 ---
 
