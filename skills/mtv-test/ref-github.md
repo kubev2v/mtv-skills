@@ -1,28 +1,44 @@
 # Fetching GitHub PR Details
 
-Use the `gh` CLI via the Shell tool to fetch PR information from GitHub.
+Use the `gh` CLI (official GitHub CLI) to fetch PR information from GitHub. This is
+read-only.
+
+## Check availability
+
+```bash
+gh --version
+gh auth status
+```
+
+If not installed: `brew install gh` (macOS), `sudo dnf install gh` (Fedora/RHEL),
+other platforms: https://cli.github.com/. Then `gh auth login`.
 
 ## How to fetch
 
-### 1. Get PR metadata
-
-Run `gh pr view` to get the title, body, changed files, and reviews:
+### 1. PR metadata
 
 ```bash
-gh pr view <number> --repo kubev2v/forklift --json title,body,files,reviews,labels
+gh pr view <number> --repo kubev2v/forklift \
+  --json title,body,files,reviews,labels,additions,deletions
 ```
 
-If the PR is in a different repo (e.g. `kubev2v/forklift-console-plugin`), adjust `--repo`
-accordingly.
+If the PR is in a different repository (e.g. `kubev2v/forklift-console-plugin`),
+adjust `--repo`.
 
-### 2. Get the diff (optional, for understanding code changes)
+### 2. The diff (optional, for understanding code changes)
 
 ```bash
 gh pr diff <number> --repo kubev2v/forklift
 ```
 
-Use this when you need to understand what exactly changed in the code to write accurate
-test assertions.
+Use this when you need to understand what exactly changed in the code to write
+accurate test assertions.
+
+### 3. Files changed with stats
+
+```bash
+gh pr view <number> --repo kubev2v/forklift --json files --jq '.files[].path'
+```
 
 ## What to extract
 
@@ -38,23 +54,7 @@ test assertions.
 - Are there "how to reproduce" steps in the PR? (informs the test steps)
 - Which provider type(s) are involved?
 
-## Setup — Installing the GitHub CLI
-
-If `gh` is not installed, ask the user to install it:
-
-- **macOS**: `brew install gh`
-- **Fedora/RHEL**: `sudo dnf install gh`
-- **Other**: See https://cli.github.com/ for all platforms
-
-After installation, authenticate:
-
-```bash
-gh auth login
-```
-
-Follow the interactive prompts to authenticate with GitHub (browser-based OAuth or token).
-
 ## Fallback
 
-If `gh` cannot be installed or authentication fails, ask the user to paste the PR
+If the `gh` CLI is unavailable or unauthenticated, ask the user to paste the PR
 description and relevant code diffs directly into the chat.

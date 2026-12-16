@@ -1,20 +1,13 @@
 # Provider Creation Commands
 
-Use these `oc mtv create provider` commands in the generated test script.
-Pick the block that matches the provider type for the scenario.
+Use these `oc mtv create provider` command blocks in test docs. Pick the block that
+matches the provider type. Default to `--provider-insecure-skip-tls` for lab clusters.
+For verified TLS, pass `--cacert @<file>` instead (note the `@` prefix — the CLI
+loads the certificate from the file). Obtain the CA certificate out-of-band, e.g.
+from the vCenter UI or the RHV engine PKI page — never fetch and trust it blindly
+inside the doc.
 
-## vSphere (with CA cert -- default)
-
-```bash
-oc mtv create provider --name "${PROVIDER}" --type vsphere \
-  --url "https://${GOVC_URL}/sdk" \
-  --username "${GOVC_USERNAME}" \
-  --password "${GOVC_PASSWORD}" \
-  --cacert "$(fetch_ca_cert "${GOVC_URL}")" \
-  -n "${NS}"
-```
-
-## vSphere (insecure -- lab only)
+## vSphere (insecure — lab default)
 
 ```bash
 oc mtv create provider --name "${PROVIDER}" --type vsphere \
@@ -25,6 +18,17 @@ oc mtv create provider --name "${PROVIDER}" --type vsphere \
   -n "${NS}"
 ```
 
+## vSphere (with CA cert)
+
+```bash
+oc mtv create provider --name "${PROVIDER}" --type vsphere \
+  --url "https://${GOVC_URL}/sdk" \
+  --username "${GOVC_USERNAME}" \
+  --password "${GOVC_PASSWORD}" \
+  --cacert @/path/to/ca.pem \
+  -n "${NS}"
+```
+
 ## oVirt / RHV
 
 ```bash
@@ -32,7 +36,7 @@ oc mtv create provider --name "${PROVIDER}" --type ovirt \
   --url "${RHV_URL}" \
   --username "${RHV_USERNAME}" \
   --password "${RHV_PASSWORD}" \
-  --cacert "$(fetch_ca_cert "${RHV_URL}")" \
+  --provider-insecure-skip-tls \
   -n "${NS}"
 ```
 
@@ -46,7 +50,7 @@ oc mtv create provider --name "${PROVIDER}" --type openstack \
   --provider-domain-name "${OSP_DOMAIN_NAME}" \
   --provider-project-name "${OSP_PROJECT_NAME}" \
   --provider-region-name "${OSP_REGION_NAME}" \
-  --cacert "$(fetch_ca_cert "${OSP_URL}")" \
+  --provider-insecure-skip-tls \
   -n "${NS}"
 ```
 
@@ -69,8 +73,8 @@ oc mtv create provider --name "${PROVIDER}" --type openshift \
 ```
 
 The remote OpenShift cluster is typically the **source** (where VMs live). Use the
-`SOURCE_` prefix for its env vars to distinguish from the local cluster running MTV.
-Use with the local OpenShift provider (below) which serves as the target.
+`SOURCE_` prefix for its env vars. Pair with the local OpenShift provider below as
+the target.
 
 ## HyperV
 
@@ -80,6 +84,36 @@ oc mtv create provider --name "${PROVIDER}" --type hyperv \
   --username "${HV_USERNAME}" \
   --password "${HV_PASSWORD}" \
   --smb-url "${HV_SMB_URL}" \
+  --provider-insecure-skip-tls \
+  -n "${NS}"
+```
+
+## Azure
+
+Service-principal credentials. Omit `--azure-resource-group` to inventory the whole
+subscription — then `--azure-snapshot-resource-group` is required.
+
+```bash
+oc mtv create provider --name "${PROVIDER}" --type azure \
+  --azure-tenant-id "${AZURE_TENANT_ID}" \
+  --azure-subscription-id "${AZURE_SUBSCRIPTION_ID}" \
+  --azure-client-id "${AZURE_CLIENT_ID}" \
+  --azure-client-secret "${AZURE_CLIENT_SECRET}" \
+  --azure-resource-group "${AZURE_RESOURCE_GROUP}" \
+  -n "${NS}"
+```
+
+## Nutanix
+
+Prism Central or Prism Element. For Prism Central, pass `--nutanix-cluster-uuid`.
+
+```bash
+oc mtv create provider --name "${PROVIDER}" --type nutanix \
+  --url "${NUTANIX_URL}" \
+  --username "${NUTANIX_USERNAME}" \
+  --password "${NUTANIX_PASSWORD}" \
+  --nutanix-prism-type "${NUTANIX_PRISM_TYPE:-central}" \
+  --nutanix-cluster-uuid "${NUTANIX_CLUSTER_UUID}" \
   --provider-insecure-skip-tls \
   -n "${NS}"
 ```
@@ -102,5 +136,5 @@ oc mtv create provider --name "${PROVIDER}" --type ec2 \
 oc mtv create provider --name host --type openshift -n "${NS}"
 ```
 
-The local OpenShift provider auto-detects the current cluster and needs no URL or token.
-It is typically the target but can serve as the source when the remote OpenShift is the target.
+The local OpenShift provider auto-detects the current cluster and needs no URL or
+token. It is typically the target but can serve as the source.

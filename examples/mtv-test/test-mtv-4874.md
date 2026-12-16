@@ -1,41 +1,163 @@
-# Test Plan: MTV-4874 — Manual Network Map Uses NAD UID Instead of Namespace Name
+# MTV-4874 — Manual Network Map uses NAD UID instead of namespace name
 
-## Objective
-Verify that when creating a Network Map manually using `oc mtv create networkmap` (not as part of a migration plan), the `spec.map[].destination.namespace` field correctly uses the namespace name instead of the Network Attachment Definition's UID. This bug caused VMs to fail to start after migration because the system could not locate the NAD using the incorrect UUID reference.
+Jira: https://redhat.atlassian.net/browse/MTV-4874
+
+Verify that when a Network Map is created manually with `oc mtv create mapping network`
+(not as part of a migration plan), `spec.map[].destination.namespace` is set to the
+namespace **name** — not to the Network Attachment Definition's UID. The bug caused
+migrated VMs to fail to start because the system could not locate the NAD via the
+incorrect UUID reference. No migration is run; this test only checks the created map.
 
 ## Prerequisites
-- oc with mtv plugin installed
+
+- `oc` with the mtv plugin installed
 - MTV installed on the cluster
 - Environment variables set: `GOVC_URL`, `GOVC_USERNAME`, `GOVC_PASSWORD`
-- vSphere provider with available networks (e.g., "VM Network", "Mgmt Network")
+- A vSphere provider with at least one network (e.g. "VM Network")
 
-## Test Steps
-1. Create test namespace `mtv-4874`
-2. Create two L2 Network Attachment Definitions (NADs) using OVN-Kubernetes overlay:
-   - `test-l2-network-1` (topology: layer2)
-   - `test-l2-network-2` (topology: layer2)
-3. Create vSphere source provider (`vsphere-src`) with `--provider-insecure-skip-tls`
-4. Create OpenShift destination provider (`host`)
-5. Wait for vSphere provider to be Ready (condition=Ready)
-6. Query source networks using `oc mtv get inventory network --provider vsphere-src -n mtv-4874`
-7. Manually create a Network Map using `oc mtv create networkmap` that maps a vSphere source network (e.g., "VM Network") to the NAD `test-l2-network-1`
-8. Retrieve the created Network Map YAML using `oc get networkmap -n mtv-4874 -o yaml`
-9. Extract the NAD's UID using `oc get network-attachment-definition test-l2-network-1 -n mtv-4874 -o jsonpath='{.metadata.uid}'`
-10. **Verify** that `spec.map[].destination.namespace` equals `mtv-4874` (the namespace name)
-11. **Verify** that `spec.map[].destination.namespace` does NOT equal the NAD's UID
+## 1. Create the namespace
 
-## Pass Criteria
-- Manual Network Map is created successfully
-- `spec.map[].destination.namespace` equals the namespace name (`mtv-4874`)
-- `spec.map[].destination.namespace` does NOT match the NAD's UID (UUID format)
-- `spec.map[].destination.name` equals the NAD name (`test-l2-network-1`)
-- `spec.map[].destination.type` equals `multus`
+```bash
+oc create namespace mtv-4874
+```
 
-## Fail Criteria
-- `spec.map[].destination.namespace` contains a UUID format string (e.g., `e1becbe0-1e4e-4209-9f41-09d60804f5c1`)
-- `spec.map[].destination.namespace` matches the NAD's UID instead of the namespace name
+Expected: `namespace/mtv-4874 created`.
+
+## 2. Create two L2 Network Attachment Definitions (OVN-Kubernetes overlay)
+
+```bash
+cat <<EOF | oc apply -f -
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: test-l2-network-1
+  namespace: mtv-4874
+spec:
+  config: |
+    {
+      "cniVersion": "0.3.1",
+      "name": "test-l2-network-1",
+      "type": "ovn-k8s-cni-overlay",
+      "topology": "layer2",
+      "netAttachDefName": "mtv-4874/test-l2-network-1"
+    }
+---
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: test-l2-network-2
+  namespace: mtv-4874
+spec:
+  config: |
+    {
+      "cniVersion": "0.3.1",
+      "name": "test-l2-network-2",
+      "type": "ovn-k8s-cni-overlay",
+      "topology": "layer2",
+      "netAttachDefName": "mtv-4874/test-l2-network-2"
+    }
+EOF
+```
+
+Expected: `networkattachmentdefinition.k8s.cni.cncf.io/test-l2-network-1 created` and
+`networkattachmentdefinition.k8s.cni.cncf.io/test-l2-network-2 created`.
+
+## 3. Create the vSphere source provider and the OpenShift destination provider
+
+```bash
+oc mtv create provider --name vsphere-src --type vsphere \
+  --url "https://${GOVC_URL}/sdk" \
+  --username "${GOVC_USERNAME}" \
+  --password "${GOVC_PASSWORD}" \
+  --provider-insecure-skip-tls \
+  -n mtv-4874
+
+oc mtv create provider --name host --type openshift -n mtv-4874
+```
+
+Expected: both providers are created. Then wait for Ready:
+
+```bash
+oc wait provider.forklift.konveyor.io/vsphere-src -n mtv-4874 \
+  --for=condition=Ready --timeout=300s
+oc wait provider.forklift.konveyor.io/host -n mtv-4874 \
+  --for=condition=Ready --timeout=300s
+```
+
+Expected: `provider.forklift.konveyor.io/vsphere-src condition met` and
+`provider.forklift.konveyor.io/host condition met`.
+
+## 4. List source networks in the vSphere inventory
+
+```bash
+oc mtv get inventory network --provider vsphere-src -n mtv-4874
+```
+
+Expected: a list of network names. Pick one (e.g. `VM Network`) and use it as
+`<SOURCE_NETWORK>` below.
+
+## 5. Create a manual Network Map
+
+```bash
+oc mtv create mapping network --name test-networkmap \
+  --source vsphere-src \
+  --target host \
+  --network-pairs "<SOURCE_NETWORK>:test-l2-network-1" \
+  -n mtv-4874
+```
+
+Expected: `Network map 'test-networkmap' created` (or similar success message).
+
+## 6. Verify the destination namespace is the namespace name, not the NAD UID
+
+```bash
+oc get networkmap test-networkmap -n mtv-4874 \
+  -o jsonpath='{.spec.map[0].destination.namespace}{"\n"}'
+```
+
+Expected output (exactly):
+
+```text
+mtv-4874
+```
+
+Cross-check against the NAD's UID — the map must NOT contain this value:
+
+```bash
+oc get network-attachment-definition test-l2-network-1 -n mtv-4874 \
+  -o jsonpath='{.metadata.uid}{"\n"}'
+```
+
+Expected output: a UUID (e.g. `e1becbe0-1e4e-4209-9f41-09d60804f5c1`). The two
+commands must print **different** values, and the first must print `mtv-4874`.
+
+Optional: inspect the full map and confirm the other fields:
+
+```bash
+oc mtv get mapping test-networkmap -n mtv-4874 -o yaml
+```
+
+Expected: `destination.name: test-l2-network-1` and `destination.type: multus`.
+
+## Pass criteria
+
+- The Network Map is created successfully
+- `spec.map[0].destination.namespace` equals `mtv-4874` (the namespace name)
+- `spec.map[0].destination.namespace` does NOT match the NAD's UID
+- `destination.name` equals `test-l2-network-1`, `destination.type` equals `multus`
+
+## Fail criteria
+
+- `destination.namespace` is a UUID matching the NAD's UID
 - Network Map creation fails
 
 ## Cleanup
-- Namespace `mtv-4874` deleted (includes NADs, providers, and network map)
-- No migration plan or VM migration required for this test
+
+```bash
+oc mtv delete mapping network test-networkmap -n mtv-4874
+oc mtv delete provider --name vsphere-src -n mtv-4874
+oc mtv delete provider --name host -n mtv-4874
+oc delete namespace mtv-4874
+```
+
+Deleting the namespace removes the NADs and the map as well.

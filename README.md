@@ -17,7 +17,7 @@ Just open a chat and ask. Here's one high-impact example per skill:
 | *"Is Ceph healthy? Any OSDs near full?"* | **check-ceph-health** |
 | *"Ceph is full — run ceph commands and reclaim stuck PVs"* | **debug-ceph** |
 | *"Install the CLI plugins so I can use these tools"* | **mcp-setup** |
-| *"Write a verification script for MTV-4911"* | **mtv-test** |
+| *"Write a test for MTV-4911"* | **mtv-test** |
 
 ## Quick Start
 
@@ -49,7 +49,7 @@ bash install-tools.sh && rm install-tools.sh
 | [kubectl-debug-queries](https://github.com/yaacov/kubectl-debug-queries) | `oc debug-queries` |
 | [kubectl-metrics](https://github.com/yaacov/kubectl-metrics) | `oc metrics` |
 
-Skills that do not require these plugins (**govc-vsphere**, **kubectl-virt**) use their own CLIs (`govc` and `oc virt`/virtctl). The **mtv-test** skill also uses the [Atlassian Rovo MCP](https://support.atlassian.com/rovo/docs/getting-started-with-the-atlassian-remote-mcp-server/) for Jira ticket fetching and `gh` for GitHub PR details.
+Skills that do not require these plugins (**govc-vsphere**, **kubectl-virt**) use their own CLIs (`govc` and `oc virt`/virtctl). The **mtv-test** skill also uses the [`jira` CLI](https://github.com/ankitpokhrel/jira-cli) for Jira ticket fetching and `gh` for GitHub PR details.
 
 ## Included Skills
 
@@ -63,7 +63,7 @@ See [docs/skills.md](docs/skills.md) for a full list of skills with descriptions
 | **[docs/install.md](docs/install.md)** | Full installation and removal instructions |
 | **[docs/setup-mtv-agent.md](docs/setup-mtv-agent.md)** | Setting up the [mtv-agent](https://github.com/kubev2v/mtv-agent) AI assistant |
 | **[docs/create-providers-cli.md](docs/create-providers-cli.md)** | Creating MTV source providers using `oc mtv` |
-| **[examples/mtv-test/create-providers.sh](examples/mtv-test/create-providers.sh)** | Script that creates providers from environment variables |
+| **[examples/mtv-test/test-mtv-4874.md](examples/mtv-test/test-mtv-4874.md)** | Human-followable test doc example (with run-summary example) |
 
 ## License
 

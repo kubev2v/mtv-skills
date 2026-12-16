@@ -1,159 +1,97 @@
 ---
 name: mtv-test
 description: >-
-  Generate bash e2e verification scripts for MTV/Forklift bugs and features
-  through a guided workflow (gather context, write test plan, get approval,
-  generate script). Use when the user asks to create a test, write a test
-  script, verify a bug fix, build an e2e test, generate a verification
-  script, or mentions an MTV/Forklift Jira ticket (MTV-<number>) together
-  with testing.
+  Generate human-followable markdown e2e test docs for MTV/Forklift bugs and
+  features (numbered steps, oc mtv commands, expected output inline), then run
+  them on request and write a run-summary report. Use when the user asks to
+  create a test, write a test, verify a bug fix, build an e2e test, or
+  mentions an MTV/Forklift Jira ticket (MTV-<number>) together with testing.
 ---
 
-# MTV Verification Script Generator
+# MTV Test Doc Generator
 
-Generate self-contained bash e2e verification scripts for MTV/Forklift bugs and features.
-Scripts follow a standard pattern: create namespace → create providers → run test steps → verify result → cleanup.
+Generate **human-followable markdown test docs** for MTV/Forklift bugs and features.
+
+A test is a single self-contained `.md` file a human can follow top to bottom:
+numbered sections, one short command block per step, and the expected output shown
+inline. No scripts, no `set -euo pipefail`, no traps, no helper functions, no
+exit codes. The human (or the agent, when asked to run it) executes the commands
+and judges the result against the expected output.
+
+**Reference examples** (in the skill repository under `examples/mtv-test/`):
+- `test-mtv-4874.md` — a complete test doc
+- `test-mtv-4874-run-2026-12-16-15.md` — a run-summary report produced after a run
+
+---
 
 ## Workflow
 
-**Before starting, review existing examples for patterns and best practices:**
-- Local: look for existing `test-mtv-*.sh` scripts in the test directory (`tests/scenarios/` or `MTV_TESTS_DIR`)
-- Remote: https://github.com/kubev2v/mtv-skills/tree/main/examples/mtv-test
-- Provider creation: see `examples/mtv-test/create-providers.sh` in the skill repository for CA cert fetching, skip-TLS, and per-type patterns
+The user asks for a test; the agent generates the doc. If the trigger message and
+fetched references make everything clear, generate the complete doc in one go. If
+details are missing and cannot be filled from the defaults below, converse with the
+user to fill the gaps — then generate. Either way, do NOT run the test until the
+user explicitly asks — the user reviews and iterates on the doc until it is ready
+for testing.
 
-Use these as reference for structure, logging style, cleanup patterns, and provider creation.
-
----
-
-### Mode: Headless vs Interactive
-
-**Headless mode** -- Triggered when the user includes `--headless` in their message,
-or when the phrasing implies immediate output without interaction (e.g., "generate test
-for MTV-1234", "create test script for MTV-1234"):
-- Skip all interactive prompts (Steps 1c, 2, 3 approval gate, 4 approval gate, 5)
-- Fetch the ticket, evaluate if it has enough info, and either generate both files
-  or report what's missing
-- Use defaults from the table below for any information not found in the ticket
-- Do NOT run the script automatically
-
-**Interactive mode** -- The default when `--headless` is not specified and the user
-uses collaborative phrasing (e.g., "help me write a test for MTV-1234", "let's create
-a verification script"):
-- Follow Steps 1-5 as documented below
-
----
-
-### Headless Flow
-
-When running in headless mode, execute these steps without prompting:
-
-1. **Fetch the Jira ticket** using the instructions in [ref-jira.md](ref-jira.md).
-2. **Evaluate sufficiency** -- the ticket must contain at minimum:
-   - A clear description of what to test (bug fix, feature, regression)
-   - Provider type (explicitly stated or inferable from context)
-   - Steps to reproduce or acceptance criteria
-3. **If insufficient** -- report what is missing and stop. Do NOT prompt interactively.
-   Output format:
-   ```
-   Cannot generate test script for MTV-XXXX:
-   - <field>: <why it is missing or ambiguous>
-   - ...
-
-   Provide this information or use interactive mode for guided test creation.
-   ```
-4. **If sufficient** -- generate both files directly into the test directory
-   (`tests/scenarios/` or `MTV_TESTS_DIR`):
-   - `<test-dir>/test-mtv-<number>.md` (test plan)
-   - `<test-dir>/test-mtv-<number>.sh` (test script)
-5. **Report result** -- show the user what was generated and where the files are.
-
-#### Headless Defaults
+### Defaults
 
 | Field | Default |
 |-------|---------|
 | Namespace | `mtv-<number>-test` |
 | Provider name | `<type>-test` |
 | Plan name | `mtv-<number>-plan` |
-| TLS mode | `--cacert` (use `fetch_ca_cert` from ref-helpers.md) |
+| Doc file | `test-mtv-<number>.md` |
+| TLS mode | `--provider-insecure-skip-tls` (lab) |
 | VM name | `${VM:-my-test-vm}` |
-| SKIP_CLEANUP | `${SKIP_CLEANUP:-false}` |
 | Credentials | Environment variable references (never hardcoded) |
 
----
-
-## Interactive Mode
-
-**Follow these steps in order. Never skip a step. Never generate the bash script before the test plan is written and approved by the user.**
+All file names are **lowercase**.
 
 ---
 
 ### Step 1 — Understand what to test
 
-**Always ask the user what they want to test.** The user may provide context as a Jira
-ticket, a GitHub PR, a free-text description, or any combination.
+The trigger message tells you what to test. The user may provide a Jira ticket, a
+GitHub PR, a free-text description, or any combination.
 
-#### Flow
+- **Jira ticket** (e.g. `MTV-4911`) — fetch it: [ref-jira.md](ref-jira.md)
+- **GitHub PR** — fetch it: [ref-github.md](ref-github.md)
+- **Free text with no reference** — work from the description.
 
-1. **If the trigger message mentions a Jira ticket or GitHub PR** — try to fetch it, then ask follow-up clarifying questions based on what
-   the ticket/PR contains and the user request.
-2. **If the trigger message is a free-text description with no reference** — ask 
-   clarifying questions. If the user provides a ticket or PR, try to fetch it and ask follow-up questions.
-
-#### 1a. Fetching a Jira ticket (e.g. `MTV-4911`)
-
-> How to fetch and setup instructions: [ref-jira.md](ref-jira.md)
-
-#### 1b. Fetching a GitHub PR
-
-> How to fetch and setup instructions: [ref-github.md](ref-github.md)
-
-#### 1c. Clarifying questions
-
-After fetching (or if no reference was given), ask what is still unclear:
-
-- What exactly should the test verify? (bug fix, new feature, regression, edge case)
-- Which provider type is involved? (vSphere, oVirt, OpenStack, OVA, OpenShift, HyperV, EC2)
-- Are there specific steps to reproduce or acceptance criteria?
-
-Tailor questions to what is already known, try to get all the information needed for building the e2e test script.
-
-Summarize what you learned from all available sources before proceeding to Step 2.
+Evaluate sufficiency: a clear description of what to test (bug fix, feature,
+regression) plus provider type plus repro steps or acceptance criteria. When
+something essential is missing and has no default, ask the user for it — do not
+fabricate. When something is unknown but has a sensible default, use the default
+and note the assumption in the doc instead of asking.
 
 ---
 
 ### Step 2 — Gather environment information
 
-**If the test needs to explore provider inventory** (e.g., to discover available networks, VMs, storage, or other resources), create a temporary namespace and providers first to query the inventory:
+If the test needs provider inventory (networks, VMs, storage, ...), prefer what the
+ticket/PR already names. Otherwise explore with the provider's native CLI (`govc`
+for vSphere, `aws ec2` for EC2, ...) — read-only commands are fine. Do NOT create
+temporary namespaces/providers on the cluster just to explore during generation;
+that needs the user's explicit go-ahead. When an inventory fact is unknown, write
+the doc with a clear placeholder (e.g. `<SOURCE_NETWORK>`) and state the assumption
+in Prerequisites — the user resolves these in review or at run time.
 
-1. Create a temporary namespace (e.g., `mtv-<number>-temp`)
-2. Create temporary providers (source and destination)
-3. Wait for providers to be Ready
-4. Query inventory using `oc mtv get inventory` (network, vm, storage, etc.)
-5. Collect the needed information (e.g., available network names, VM names)
-6. Delete the temporary namespace
-7. Proceed with the regular test plan using the gathered information
-
-**Alternative exploration methods:**
-- For vSphere: use `govc` commands directly (e.g., `govc ls`, `govc vm.info`, `govc network.info`)
-- For AWS/EC2: use AWS CLI (e.g., `aws ec2 describe-instances`, `aws ec2 describe-vpcs`)
-- For other providers: use their native CLI tools as appropriate
-
-After exploration (if needed), ask the user for any information not found in the ticket. Collect only what is needed, no need to get specific string data — an environment variable name is good too:
+Collect only what is needed — an environment variable name is good enough:
 
 | Information | When needed |
 |---|---|
-| Provider type (vsphere / ovirt / openstack / ova / openshift / hyperv / ec2) | Always |
+| Provider type (vsphere / ovirt / openstack / ova / openshift / hyperv / ec2 / azure / nutanix) | Always |
 | Source provider URL | Always (except OVA and EC2) |
 | Credentials (username / password / token) | Always (except OVA) |
 | VM name(s) to migrate | When the test involves a migration plan |
-| TLS mode (cacert or insecure-skip-tls) | Always (except OVA) |
+| TLS mode (insecure-skip-tls or cacert) | Always (except OVA) |
 | Any custom image or setting to override | When the ticket references a fix image |
 
-**Do not ask for information that has a clear default** (e.g. namespace name, plan name, provider name — these can be derived from the ticket number).
+**No sharing between tests.** Each test doc is fully self-contained: its own
+namespace, its own providers, its own plan. Do not write tests that depend on
+resources another test created.
 
-**Do not check for environment variables in the script** — just use them directly (e.g., `${GOVC_URL}`). Let bash fail naturally if they are unset.
-
-Inform the user which environment variables they should set:
+Tell the user which environment variables they should set:
 - vSphere: `GOVC_URL`, `GOVC_USERNAME`, `GOVC_PASSWORD`
 - oVirt/RHV: `RHV_URL`, `RHV_USERNAME`, `RHV_PASSWORD`
 - OpenStack: `OSP_URL`, `OSP_USERNAME`, `OSP_PASSWORD`, `OSP_DOMAIN_NAME`, `OSP_PROJECT_NAME`, `OSP_REGION_NAME`
@@ -161,133 +99,141 @@ Inform the user which environment variables they should set:
 - Remote OpenShift (source): `SOURCE_OCP_URL`, `SOURCE_OCP_TOKEN`
 - HyperV: `HV_URL`, `HV_USERNAME`, `HV_PASSWORD`, `HV_SMB_URL`
 - EC2: `EC2_REGION`, `EC2_ACCESS_KEY_ID`, `EC2_SECRET_ACCESS_KEY`, `EC2_TARGET_AZ`, `EC2_TARGET_REGION`
+- Azure: `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_RESOURCE_GROUP` (omit to inventory the whole subscription — then a snapshot resource group is required)
+- Nutanix: `NUTANIX_URL`, `NUTANIX_USERNAME`, `NUTANIX_PASSWORD`, `NUTANIX_PRISM_TYPE` (`central` or `element`), `NUTANIX_CLUSTER_UUID` (Prism Central only)
 
-**Naming convention for OCP-to-OCP:** The remote OpenShift cluster is the *source* (where
-VMs live), and the local cluster (running MTV) is the *target*. Use the `SOURCE_` prefix
-to make this clear — `SOURCE_OCP_URL` and `SOURCE_OCP_TOKEN` refer to the remote source
-cluster, not the local cluster the script runs on.
+**Naming convention for OCP-to-OCP:** the remote OpenShift cluster is the *source*;
+the local cluster (running MTV) is the *target*. Use the `SOURCE_` prefix for the
+remote cluster's variables.
 
 ---
 
-### Step 3 — Create and review the test plan
+### Step 3 — Write the test doc
 
-The default test directory is `tests/scenarios/` (relative to the repo root). If the
-environment variable `MTV_TESTS_DIR` is set and non-empty, use its value instead.
-Create the directory if it does not exist.
+The default test directory is `tests/scenarios/` (relative to the repo root). If
+`MTV_TESTS_DIR` is set and non-empty, use its value instead. Create the directory
+if needed. `tests/scenarios/` is gitignored — test docs are private per developer.
 
-Write a test plan markdown file named `<test-dir>/test-mtv-<number>.md`.
+Write `<test-dir>/test-mtv-<number>.md` (all lowercase). The doc **is** the test —
+it replaces any separate plan or script. Mandatory structure:
 
-**Note:** `tests/scenarios/` is gitignored — scripts and docs are private per developer
-and are not committed to the repository. If you use a custom `MTV_TESTS_DIR`, ensure
-it is also excluded from version control.
+````markdown
+# MTV-<number> — <one-line summary>
 
-The plan must include:
-
-```markdown
-# Test Plan: MTV-<number> — <summary>
-
-## Objective
-<What this test verifies, in one paragraph>
+<2–4 sentences: what this verifies and why. Link the ticket. State the expected
+end-to-end outcome. Note any ticket-specific gotchas (fix image, settings overrides).>
 
 ## Prerequisites
-- oc with mtv plugin installed (kubectl also works)
+- `oc` with the mtv plugin installed
 - MTV installed on the cluster
 - Environment variables set: <list>
-- <Any other prereqs: VM name, VDDK image, custom controller image, etc.>
+- <Anything else: VM name, VDDK image for vSphere sources, fix image, ...>
 
-## Test Steps
-1. <Step description>
-2. …
-
-## Pass Criteria
-- <Specific observable outcome that confirms the fix/feature works>
-
-## Fail Criteria
-- <What indicates the bug is still present or the feature does not work>
-
-## Cleanup
-- Namespace `<ns>` deleted
-- Providers deleted
-- Any settings overrides reverted
-```
-
-**Present the plan to the user and ask for review.** Wait for explicit approval ("looks good", "approved", etc.) or for requested changes before proceeding.
-
----
-
-### Step 4 — Generate the test script
-
-**STOP — Do not proceed unless `<test-dir>/test-mtv-<number>.md` exists and the user has explicitly approved the test plan from Step 3.**
-
-After plan approval, generate a bash script named `<test-dir>/test-mtv-<number>.sh`.
-
-> Full script template with preflight, cleanup, and step structure: [ref-script-template.md](ref-script-template.md)
-
-> Provider creation commands for all types: [ref-providers.md](ref-providers.md)
-
-> Bash helper functions (CA cert, plan health, polling, multi-scenario): [ref-helpers.md](ref-helpers.md)
-
-#### Storage mapping
-
-By default, `oc mtv create plan` auto-generates storage and network mappings from
-provider inventory. **Omit `--storage-pairs` unless** the auto-mapping picks the wrong
-target storage class. When you do need to override, use explicit `--storage-pairs`:
-
-#### Rules for the script
-
-- Always use `set -euo pipefail`
-- Always register `trap cleanup EXIT` and call `cleanup` at the start
-- Cleanup must be idempotent (`2>/dev/null || true` on all delete commands)
-- Namespace name, provider name, and plan name are derived from the ticket number
-- **Prefer `oc mtv` CLI commands** (e.g. `oc mtv create provider`, `oc mtv create plan`,
-  `oc mtv start plan`, `oc mtv delete plan`) over raw YAML with `oc create`/`oc apply`.
-  The CLI handles secrets, mappings, and labels automatically. Only fall back to YAML
-  when the CLI does not support the required operation.
-- **Prefer `oc wait`** over polling loops. Use `oc wait --for=condition=Ready` with explicit timeouts after each resource creation.
-  **When a test expects a resource to NOT be Ready** (e.g. a plan that should be
-  blocked by a validation condition), use the `wait_for_plan_condition` polling helper
-  from [ref-helpers.md](ref-helpers.md) instead.
-- Exit 0 = PASS, exit 1 = FAIL, exit 2 = INCONCLUSIVE (test ran but result is ambiguous)
-- Add a clear `echo "TEST PASSED/FAILED/INCONCLUSIVE: <reason>"` before each exit
-- **Continue on failure**: When a script has multiple scenarios, use the multi-scenario
-  subshell pattern from [ref-helpers.md](ref-helpers.md) to record failures and continue.
-- Use `==========================================` (42 chars) separators with step headers
-- Use numbered `STEP N:` echo banners so logs are easy to follow
-- Variables that users commonly override go at the top as constants with defaults
-- Support `SKIP_CLEANUP=true` to skip cleanup and preserve all resources for forensic inspection
-- Include a preflight section that verifies MTV is installed; for vSphere providers, also check that the VDDK image is configured (skip the VDDK check for other provider types)
-- Use simple progress messages before each command (e.g., "Creating provider...", "Waiting for plan...")
-- Do NOT use `>>>` prefix or echo full commands — let the actual command output speak for itself
-- Keep logging minimal and focused on what's happening, not how it's being done
-
-#### Reusing namespace and providers across scenarios
-
-When a test has multiple scenarios (e.g. testing different flag combinations on the same
-provider), **share a single namespace and set of providers** across all scenarios:
-
-- Create the namespace and providers once at the start
-- Run each scenario sequentially, cleaning up only the plan and migrated artifacts
-  (VM, PVCs, DataVolumes) between scenarios — not the namespace or providers
-- Only delete the namespace and providers in the final `trap cleanup EXIT`
-- This avoids redundant provider creation/reconciliation and keeps tests faster
-- Use the `cleanup_scenario` helper from [ref-helpers.md](ref-helpers.md) for between-run cleanup
-
-**Present the script to the user and ask for permission to run it.** Do not run it automatically.
-
----
-
-### Step 5 — Run and refine
-
-After the user grants permission, run the script:
+## 1. <First step — usually: create the namespace>
 
 ```bash
-bash <test-dir>/test-mtv-<number>.sh 2>&1 | tee <test-dir>/test-mtv-<number>.log
+<command>
 ```
 
-After each run:
-1. Read the full log output
-2. Identify failures, unexpected output, or missing assertions
-3. Propose specific fixes to the script
-4. Ask the user whether to apply the fix and re-run
+Expected: <what the human should see>.
 
-Repeat until the user is satisfied with the result or declares the test complete.
+## 2. <Next step>
+
+```bash
+<command>
+```
+
+Expected: <expected output, shown inline as a ```text block when non-trivial>.
+
+...
+
+## N. Verify <the thing under test>
+
+```bash
+<simple, human-readable check command>
+```
+
+Expected output:
+
+```text
+<exact expected output>
+```
+
+## N+1. Cleanup
+
+```bash
+<exact delete commands>
+```
+````
+
+Rules for the doc:
+
+- **One command block per step**, with a one-line "Expected:" underneath. If the
+  expected output is more than one line, show it as a ```text block.
+- **Pass/fail is judged by a human** against the shown expected output, unless a
+  simple human-readable bash command can decide it (e.g.
+  `oc get provider … -o jsonpath='{.status.phase}'` — show the expected value).
+  Never invent opaque assertion helpers.
+- **`oc mtv` commands preferred** (`oc mtv create provider`, `oc mtv create plan`,
+  `oc mtv start plan`, ...). Fall back to raw `oc`/YAML only where the CLI has no
+  equivalent, and say so inline.
+- **Providers**: use the commands in [ref-providers.md](ref-providers.md). Default
+  to `--provider-insecure-skip-tls` for lab clusters; show `--cacert <file>` as the
+  alternative for verified TLS. Never fetch certificates with helper functions.
+- **No automation scaffolding**: no `set -euo pipefail`, no `trap`, no helper
+  functions, no exit codes, no "TEST PASSED/FAILED" banner logic. The doc is read
+  and run by a human (or the agent) following it line by line.
+- **Each doc is self-contained**: fresh namespace, fresh providers, no shared state
+  with other tests. For multi-scenario coverage, use separate docs or clearly
+  numbered sections with their own cleanup between scenarios — but never share
+  namespaces/providers across tests.
+- **Cleanup section last**, with the exact commands to delete everything the test
+  created. The human (or agent) runs it when done, not automatically.
+- **Simple commands only** — if a step needs more than a few lines of shell, it is
+  too complex; restructure or split it.
+- Number sections sequentially; section titles say what they do ("Create the
+  provider", "Verify the secret is rejected", "Cleanup").
+
+---
+
+### Step 4 — Review, iterate, and (on request) run
+
+Present the doc to the user. The user reviews it and iterates — ask what to change,
+apply edits, repeat until the user is satisfied. There is no separate approval
+ceremony: done means the user is happy with the doc.
+
+**When the user asks the agent to run the test**, follow the doc step by step:
+
+1. Execute each section's commands in order, capturing output.
+2. Compare actual output to the expected output shown in the doc. For judgment
+   calls, apply human judgment and say so explicitly.
+3. If a step fails, stop (unless the user asked to continue), report which step
+   failed and why, and ask how to proceed.
+4. Leave resources in place for inspection unless the user asks to clean up (then
+   run the doc's cleanup section).
+5. **Write a run-summary report** next to the test doc:
+   `<test-file-base>-run-<YYYY-MM-DD>-<HH>.md`, all lowercase — identical base name
+   as the test file plus `-run-<date>-<hour>` (e.g. `test-mtv-4874.md` →
+   `test-mtv-4874-run-2026-12-16-15.md`). Mandatory structure:
+
+````markdown
+# MTV-<number> — <summary> — run summary — <YYYY-MM-DD HH:00>
+
+Run of `<test-file>` against cluster `<api-url>`. Run window: <start>–<end>.
+
+<Environment notes: env var sources, fresh namespaces or not, deviations from the doc.>
+
+## Results
+
+| Step | Expected | Actual | Result |
+|---|---|---|---|
+| 1 — <step> | <expected> | <actual> | PASS/FAIL |
+
+**Result: PASS|FAIL** — <one-line verdict>.
+
+## Cleanup status
+
+<What was/ wasn't deleted; how to delete what remains.>
+````
+
+Report results honestly — if a step failed or was skipped, the table says so.
