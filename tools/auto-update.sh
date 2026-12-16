@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Nightly tools version update:
+# Hourly tools version update:
 #   1. Check the upstream repos of all tools in tools/versions.json for newer releases
 #   2. If newer releases exist, bump them (versions.json + SHA256 hashes + SHA256SUMS)
 #   3. Open a PR labeled "tools-update"
@@ -11,9 +11,12 @@
 #
 # Rules:
 #   - No newer release            -> exit 0, no PR, existing PRs left alone
-#   - Identical OPEN PR exists    -> exit 0, skip (only open PRs are considered;
-#                                    a closed-unmerged identical PR does not
-#                                    block creating a fresh PR)
+#   - Identical OPEN PR exists    -> merge it automatically (squash, branch deleted);
+#                                    only open PRs are considered. A closed-unmerged
+#                                    identical PR does not block creating a fresh PR.
+#                                    If the merge is rejected (e.g. required checks
+#                                    pending/failing or conflicts), the script fails
+#                                    and the PR is left open for the next run/manual fix.
 #   - PR is created               -> all other open "tools-update" PRs are closed
 #                                    without merging, branches deleted
 #
@@ -53,6 +56,44 @@ WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 UPDATES_FILE="$WORKDIR/updates.txt"
 
+# --- 0. reconcile leftover branches of already-merged tools-update PRs ------------
+# A previous run may have merged a PR but failed to delete its head branch.
+# Deleting the merged branch is safe (same repo, merged into main, PR branch),
+# so reconcile merge state and branch state independently. Warn-only.
+info "Checking for leftover branches of merged tools-update PRs ..."
+if gh pr list --label tools-update --state merged --limit 20 \
+     --json number,headRefName,baseRefName,isCrossRepository \
+     > "$WORKDIR/merged-prs.json" 2>/dev/null; then
+  if ! python3 - "$WORKDIR/merged-prs.json" > "$WORKDIR/merged-branches.txt" <<'PYEOF'
+import json, sys
+for pr in json.load(open(sys.argv[1])):
+    # only same-repo branches merged into main; never fork branches
+    if pr.get('isCrossRepository'):
+        continue
+    if pr.get('baseRefName') != 'main':
+        continue
+    branch = pr.get('headRefName') or ''
+    if not branch or '..' in branch or branch.startswith('/'):
+        continue
+    print(f"{branch} {pr['number']}")
+PYEOF
+  then
+    warn "Could not parse merged tools-update PRs — skipping branch reconciliation."
+  fi
+  while read -r br prnum; do
+    [ -n "$br" ] || continue
+    if gh api "repos/{owner}/{repo}/git/refs/heads/$br" >/dev/null 2>&1; then
+      if gh api -X DELETE "repos/{owner}/{repo}/git/refs/heads/$br" >/dev/null 2>&1; then
+        ok "Deleted leftover branch $br (merged PR #$prnum)"
+      else
+        warn "Could not delete leftover branch $br (merged PR #$prnum) — delete it manually: git push origin --delete $br"
+      fi
+    fi
+  done < "$WORKDIR/merged-branches.txt"
+else
+  warn "Could not list merged tools-update PRs — skipping branch reconciliation."
+fi
+
 # --- 1. check for newer releases ------------------------------------------------
 info "Checking upstream releases for tools in tools/versions.json ..."
 if ! ./tools/update-versions.sh --check > "$UPDATES_FILE"; then
@@ -71,28 +112,49 @@ print(','.join(f'{t}@{new}' for t, _cur, new in lines))
 ")"
 info "Updates available: $SIGNATURE"
 
-# --- 2. skip if an identical OPEN PR already exists -----------------------------
+# --- 2. merge if an identical OPEN PR already exists ----------------------------
 # Only open PRs count: a closed-unmerged identical PR must not block creation
 # of a fresh PR (the bump is still available), and merged PRs are impossible
 # here anyway (the manifest would already hold those versions).
 if ! gh pr list --label tools-update --state open --limit 200 \
-     --json number,url,body > "$WORKDIR/existing-prs.json"; then
+     --json number,url,body,baseRefName,isCrossRepository,headRefOid,headRefName,files \
+     > "$WORKDIR/existing-prs.json"; then
   die "Could not list existing PRs" "'gh pr list --label tools-update' failed. Check that GH_TOKEN is valid and has pull-requests read access. No PR was created; existing PRs were left untouched."
 fi
+# Provenance gate: a candidate may only be auto-merged if it is a same-repo PR
+# targeting main that touches nothing but the files this automation bumps.
 MATCH="$(python3 - "$SIGNATURE" "$WORKDIR/existing-prs.json" <<'EOF'
 import json, sys
 marker = f'<!-- tools-update-signature: {sys.argv[1]} -->'
-matches = [pr for pr in json.load(open(sys.argv[2]))
-           if marker in (pr.get('body') or '')]
+ALLOWED = {'tools/versions.json', 'SHA256SUMS'}
+matches = []
+for pr in json.load(open(sys.argv[2])):
+    if marker not in (pr.get('body') or ''):
+        continue
+    paths = [f.get('path') for f in (pr.get('files') or [])]
+    reasons = []
+    if pr.get('baseRefName') != 'main':
+        reasons.append(f"base={pr.get('baseRefName')}")
+    if pr.get('isCrossRepository'):
+        reasons.append('fork/cross-repo head')
+    if not paths or any(p not in ALLOWED for p in paths):
+        reasons.append('files=' + ','.join(paths or ['<none>']))
+    if reasons:
+        print(f"REJECT #{pr['number']} ({'; '.join(reasons)})", file=sys.stderr)
+        continue
+    matches.append(pr)
 if not matches:
     sys.exit(0)
-print(f"PRIMARY #{matches[0]['number']} {matches[0]['url']}")
+print(f"PRIMARY #{matches[0]['number']} {matches[0]['url']} {matches[0]['headRefOid']} {matches[0]['headRefName']}")
 for pr in matches[1:]:
     print(f"DUP #{pr['number']}")
 EOF
 )"
 if [ -n "$MATCH" ]; then
   PRIMARY="$(printf '%s\n' "$MATCH" | sed -n 's/^PRIMARY //p')"
+  PRIMARY_SHA="$(printf '%s\n' "$PRIMARY" | awk '{print $3}')"
+  PRIMARY_BRANCH="$(printf '%s\n' "$PRIMARY" | awk '{print $4}')"
+  PRIMARY="$(printf '%s\n' "$PRIMARY" | awk '{print $1, $2}')"
   DUP_NUMBERS="$(printf '%s\n' "$MATCH" | sed -n 's/^DUP #//p')"
   while read -r n; do
     [ -n "$n" ] || continue
@@ -102,7 +164,30 @@ if [ -n "$MATCH" ]; then
       warn "Failed to close duplicate PR #$n (or delete its branch). Close it manually: gh pr close $n --delete-branch"
     fi
   done <<< "$DUP_NUMBERS"
-  note "Identical tools-update PR already exists" "Skipping PR creation — $PRIMARY is an open PR with the exact same bump ($SIGNATURE); it was kept open and any other open PRs with the same signature were closed as duplicates. Re-running will not create a new PR or change anything else while it exists. To force a fresh PR, merge or close $PRIMARY."
+  PRIMARY_NUM="$(printf '%s\n' "$PRIMARY" | sed -n 's/^#\([0-9][0-9]*\).*/\1/p')"
+  [ -n "$PRIMARY_NUM" ] || die "Could not parse PR number" "Failed to extract the PR number from '$PRIMARY'. Merge $PRIMARY manually."
+  [ -n "$PRIMARY_SHA" ] || die "Could not parse PR head SHA" "Failed to determine the head commit of $PRIMARY. Merge it manually."
+  # Merge pinned to the exact revision that passed the provenance check; GitHub
+  # refuses the merge if the head moved since we read it. Branch deletion is
+  # done separately afterwards — a cleanup failure does not undo the merge.
+  info "Merging identical tools-update PR #$PRIMARY_NUM (squash, pinned to $PRIMARY_SHA) ..."
+  if ! gh api -X PUT "repos/{owner}/{repo}/pulls/$PRIMARY_NUM/merge" \
+       -f merge_method=squash -f sha="$PRIMARY_SHA" > "$WORKDIR/merge-resp.json" 2> "$WORKDIR/merge-err"; then
+    STATE="$(gh pr view "$PRIMARY_NUM" --json state --jq .state 2>/dev/null || printf unknown)"
+    if [ "$STATE" = "MERGED" ]; then
+      note "Merge completed despite the error" "PR #$PRIMARY_NUM is MERGED but the merge API reported an error (see the log). Continuing to branch cleanup."
+    else
+      die "Failed to merge identical tools-update PR #$PRIMARY_NUM" "An open PR passed the provenance checks but could not be merged — common causes: the head branch was updated after the check (refusing to merge an unverified revision), required status checks pending or failing, merge conflicts with main, or branch protection. gh api said: $(cat "$WORKDIR/merge-err"). The PR was left open; fix the blocker (or merge/close it manually) and the next hourly run will proceed. Any duplicate same-signature PRs were closed as reported above."
+    fi
+  fi
+  ok "Merged tools-update PR #$PRIMARY_NUM ($SIGNATURE)."
+  if [ -z "$PRIMARY_BRANCH" ] || [ "$PRIMARY_BRANCH" = "main" ]; then
+    warn "Not deleting branch '$PRIMARY_BRANCH' for merged PR #$PRIMARY_NUM — unexpected branch name."
+  elif gh api -X DELETE "repos/{owner}/{repo}/git/refs/heads/$PRIMARY_BRANCH" >/dev/null 2>&1; then
+    ok "Deleted branch $PRIMARY_BRANCH"
+  else
+    warn "PR #$PRIMARY_NUM is merged but branch $PRIMARY_BRANCH could not be deleted — delete it manually, or let the next run's cleanup pass handle it (gh pr list --label tools-update --state merged)."
+  fi
   exit 0
 fi
 
@@ -158,7 +243,7 @@ for line in open(updates_file):
     tool, old, new = line
     repo = manifest[tool]['repo']
     rows.append(f"| {tool} | {old} | {new} | [{new}](https://github.com/{repo}/releases/tag/{new}) |")
-body = f"""## Automated nightly tools bump
+body = f"""## Automated tools bump
 
 {title}
 
@@ -175,7 +260,7 @@ open(out, 'w').write(body)
 EOF
 
 if ! gh label create tools-update \
-     --description "Automated nightly tool version bump PRs" \
+     --description "Automated tool version bump PRs" \
      --color 0E8A16 --force; then
   die "Could not create/update the 'tools-update' label" "'gh label create tools-update --force' failed. Check GH_TOKEN permissions, or create the label manually (gh label create tools-update). The branch $BRANCH was pushed — delete it or re-run after fixing the label."
 fi
