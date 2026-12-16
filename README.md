@@ -61,9 +61,8 @@ See [docs/skills.md](docs/skills.md) for a full list of skills with descriptions
 |------|-------------|
 | **[docs/skills.md](docs/skills.md)** | Quick reference for every skill (what / when / trigger) |
 | **[docs/install.md](docs/install.md)** | Full installation and removal instructions |
-| **[docs/setup-mtv-agent.md](docs/setup-mtv-agent.md)** | Setting up the [mtv-agent](https://github.com/kubev2v/mtv-agent) AI assistant |
 | **[docs/create-providers-cli.md](docs/create-providers-cli.md)** | Creating MTV source providers using `oc mtv` |
-| **[examples/mtv-test/test-mtv-4874.md](examples/mtv-test/test-mtv-4874.md)** | Human-followable test doc example (with run-summary example) |
+| **[skills/mtv-test/examples/test-mtv-4874.md](skills/mtv-test/examples/test-mtv-4874.md)** | Human-followable test doc example (with run-summary example) |
 
 ## License
 
