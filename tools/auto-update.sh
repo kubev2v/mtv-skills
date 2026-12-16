@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Nightly tools version update:
+# Hourly tools version update:
 #   1. Check the upstream repos of all tools in tools/versions.json for newer releases
 #   2. If newer releases exist, bump them (versions.json + SHA256 hashes + SHA256SUMS)
 #   3. Open a PR labeled "tools-update"
@@ -11,9 +11,12 @@
 #
 # Rules:
 #   - No newer release            -> exit 0, no PR, existing PRs left alone
-#   - Identical OPEN PR exists    -> exit 0, skip (only open PRs are considered;
-#                                    a closed-unmerged identical PR does not
-#                                    block creating a fresh PR)
+#   - Identical OPEN PR exists    -> merge it automatically (squash, branch deleted);
+#                                    only open PRs are considered. A closed-unmerged
+#                                    identical PR does not block creating a fresh PR.
+#                                    If the merge is rejected (e.g. required checks
+#                                    pending/failing or conflicts), the script fails
+#                                    and the PR is left open for the next run/manual fix.
 #   - PR is created               -> all other open "tools-update" PRs are closed
 #                                    without merging, branches deleted
 #
@@ -71,7 +74,7 @@ print(','.join(f'{t}@{new}' for t, _cur, new in lines))
 ")"
 info "Updates available: $SIGNATURE"
 
-# --- 2. skip if an identical OPEN PR already exists -----------------------------
+# --- 2. merge if an identical OPEN PR already exists ----------------------------
 # Only open PRs count: a closed-unmerged identical PR must not block creation
 # of a fresh PR (the bump is still available), and merged PRs are impossible
 # here anyway (the manifest would already hold those versions).
@@ -102,7 +105,13 @@ if [ -n "$MATCH" ]; then
       warn "Failed to close duplicate PR #$n (or delete its branch). Close it manually: gh pr close $n --delete-branch"
     fi
   done <<< "$DUP_NUMBERS"
-  note "Identical tools-update PR already exists" "Skipping PR creation — $PRIMARY is an open PR with the exact same bump ($SIGNATURE); it was kept open and any other open PRs with the same signature were closed as duplicates. Re-running will not create a new PR or change anything else while it exists. To force a fresh PR, merge or close $PRIMARY."
+  PRIMARY_NUM="$(printf '%s\n' "$PRIMARY" | sed -n 's/^#\([0-9][0-9]*\).*/\1/p')"
+  [ -n "$PRIMARY_NUM" ] || die "Could not parse PR number" "Failed to extract the PR number from '$PRIMARY'. Merge $PRIMARY manually."
+  info "Merging identical tools-update PR #$PRIMARY_NUM (squash, delete branch) ..."
+  if ! gh pr merge "$PRIMARY_NUM" --squash --delete-branch; then
+    die "Failed to merge identical tools-update PR #$PRIMARY_NUM" "An open PR with the exact same bump ($SIGNATURE) exists but could not be merged automatically — common causes: required status checks pending or failing, merge conflicts with main, or branch protection. The PR was left open; fix the blocker (or merge/close it manually) and the next hourly run will proceed. Any duplicate same-signature PRs were closed as reported above."
+  fi
+  ok "Merged tools-update PR #$PRIMARY_NUM ($SIGNATURE)."
   exit 0
 fi
 
@@ -158,7 +167,7 @@ for line in open(updates_file):
     tool, old, new = line
     repo = manifest[tool]['repo']
     rows.append(f"| {tool} | {old} | {new} | [{new}](https://github.com/{repo}/releases/tag/{new}) |")
-body = f"""## Automated nightly tools bump
+body = f"""## Automated tools bump
 
 {title}
 
@@ -175,7 +184,7 @@ open(out, 'w').write(body)
 EOF
 
 if ! gh label create tools-update \
-     --description "Automated nightly tool version bump PRs" \
+     --description "Automated tool version bump PRs" \
      --color 0E8A16 --force; then
   die "Could not create/update the 'tools-update' label" "'gh label create tools-update --force' failed. Check GH_TOKEN permissions, or create the label manually (gh label create tools-update). The branch $BRANCH was pushed — delete it or re-run after fixing the label."
 fi
