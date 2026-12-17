@@ -1,15 +1,15 @@
 ---
-name: mcp-setup
-description: Install and configure the CLI plugins for Forklift/MTV, Prometheus metrics, and Kubernetes debug queries. Use when CLI tools (oc mtv, oc metrics, oc debug-queries) are not available, or when the user wants to set up the tools.
+name: cli-tools-setup
+description: Install and configure the CLI tools for Forklift/MTV, Prometheus metrics, and Kubernetes debug queries. Use when CLI tools (oc mtv, oc metrics, oc debug-queries) are not available, or when the user wants to set up the tools.
 ---
 
-# CLI Plugin Setup
+# CLI Tools Setup
 
-This skill helps you install the `oc` plugins required by the other skills in this collection.
+This skill helps you install the `oc` CLI tools required by the other skills in this collection.
 
 ## What to Check
 
-First, check if the plugins are already installed:
+First, check if the CLI tools are already installed:
 
 ```bash
 oc mtv --help 2>/dev/null && echo "MTV_OK" || echo "MTV_MISSING"
@@ -65,7 +65,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 
 ## Tool Summary
 
-| CLI Plugin | Commands | What It Does |
+| CLI Tool | Commands | What It Does |
 |------------|----------|--------------|
 | [kubectl-mtv](https://github.com/yaacov/kubectl-mtv) | `oc mtv` | Manage MTV/Forklift migrations: providers, plans, inventory, health |
 | [kubectl-metrics](https://github.com/yaacov/kubectl-metrics) | `oc metrics` | Query Prometheus/Thanos metrics, discover metrics, instant and range queries |
@@ -75,7 +75,7 @@ Note: `kubectl mtv`, `kubectl metrics`, and `kubectl debug-queries` also work as
 
 ## Optional: MCP Server Configuration
 
-If you are using an AI agent that supports MCP (Model Context Protocol), these plugins
+If you are using an AI agent that supports MCP (Model Context Protocol), these CLI tools
 can also run as MCP servers. This is optional — the skills work with the CLI directly.
 
 ### Claude Code (CLI)
@@ -131,7 +131,7 @@ oc debug-queries mcp-server --sse --port 8082
 
 ### Container Images (no local binary needed)
 
-Run MCP servers as containers instead of installing the plugins locally.
+Run MCP servers as containers instead of installing the CLI tools locally.
 Requires Docker or Podman and a valid cluster token:
 
 ```bash

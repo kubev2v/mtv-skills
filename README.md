@@ -16,7 +16,7 @@ Just open a chat and ask. Here's one high-impact example per skill:
 | *"Create a Fedora VM with 4 GiB RAM and start it"* | **kubectl-virt** |
 | *"Is Ceph healthy? Any OSDs near full?"* | **check-ceph-health** |
 | *"Ceph is full — run ceph commands and reclaim stuck PVs"* | **debug-ceph** |
-| *"Install the CLI plugins so I can use these tools"* | **mcp-setup** |
+| *"Install the CLI tools so I can use these tools"* | **cli-tools-setup** |
 | *"Write a test for MTV-4911"* | **mtv-test** |
 
 ## Quick Start
@@ -33,7 +33,7 @@ For removal and other options see [docs/install.md](docs/install.md).
 
 ## Prerequisites
 
-Several skills use CLI plugins that must be installed on your machine. The **mcp-setup** skill
+Several skills use CLI tools that must be installed on your machine. The **cli-tools-setup** skill
 can guide you through installation, or install manually using the version-pinned, hash-verified
 installer:
 
@@ -43,13 +43,13 @@ curl -sSL  https://raw.githubusercontent.com/kubev2v/mtv-skills/main/SHA256SUMS 
 bash install-tools.sh && rm install-tools.sh
 ```
 
-| Plugin | CLI command |
+| CLI Tool | CLI command |
 |---|---|
 | [kubectl-mtv](https://github.com/yaacov/kubectl-mtv) | `oc mtv` |
 | [kubectl-debug-queries](https://github.com/yaacov/kubectl-debug-queries) | `oc debug-queries` |
 | [kubectl-metrics](https://github.com/yaacov/kubectl-metrics) | `oc metrics` |
 
-Skills that do not require these plugins (**govc-vsphere**, **kubectl-virt**) use their own CLIs (`govc` and `oc virt`/virtctl). The **mtv-test** skill also uses the [`jira` CLI](https://github.com/ankitpokhrel/jira-cli) for Jira ticket fetching and `gh` for GitHub PR details.
+Skills that do not require these CLI tools (**govc-vsphere**, **kubectl-virt**) use their own CLIs (`govc` and `oc virt`/virtctl). The **mtv-test** skill also uses the [`jira` CLI](https://github.com/ankitpokhrel/jira-cli) for Jira ticket fetching and `gh` for GitHub PR details.
 
 ## Included Skills
 

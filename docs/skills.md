@@ -4,12 +4,12 @@ Short description of each skill — what it does, when it kicks in, and what tri
 
 ---
 
-### [mcp-setup](../skills/mcp-setup/SKILL.md)
+### [cli-tools-setup](../skills/cli-tools-setup/SKILL.md)
 
-Installs and configures the CLI plugins (`oc mtv`, `oc metrics`, `oc debug-queries`).
+Installs and configures the CLI tools (`oc mtv`, `oc metrics`, `oc debug-queries`).
 
 **When used:** CLI tools are missing or the user asks to set up / install the tools.
-**Triggered by:** "install the CLI plugins", "set up the tools", or when another skill detects a missing dependency.
+**Triggered by:** "install the CLI tools", "set up the tools", or when another skill detects a missing dependency.
 
 ---
 

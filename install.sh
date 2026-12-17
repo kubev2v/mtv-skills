@@ -472,7 +472,7 @@ if [ "${INSTALL_CLI_TOOLS:-0}" = "1" ]; then
   "$INSTALL_DIR/tools/install-tools.sh"
 else
   echo ""
-  info "To also install the CLI plugins (kubectl-mtv, kubectl-metrics, etc.):"
+  info "To also install the CLI tools (kubectl-mtv, kubectl-metrics, etc.):"
   code "INSTALL_CLI_TOOLS=1 bash \"$INSTALL_DIR/install.sh\""
   info "Or run directly:"
   code "$INSTALL_DIR/tools/install-tools.sh"
