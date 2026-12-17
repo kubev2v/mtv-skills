@@ -224,7 +224,7 @@ EOF
 
 # --- refresh SHA256SUMS for installer artifacts --------------------------------
 update_sha256sums() {
-  local files=(install.sh tools/install-tools.sh tools/versions.json)
+  local files=(install.sh tools/install-tools.sh tools/install-tools-tui.sh tools/versions.json)
   local f path
 
   info "Updating SHA256SUMS ..."

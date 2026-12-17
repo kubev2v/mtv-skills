@@ -466,12 +466,23 @@ ok "Done! Skills are ready to use."
 info "Re-run this command any time to update."
 
 # --- optional: install CLI tools with hash verification -----------------------
+echo ""
 if [ "${INSTALL_CLI_TOOLS:-0}" = "1" ]; then
-  echo ""
   printf '\033[38;2;70;140;255m[info]\033[0m  Installing CLI tools (\033[38;2;0;170;180mINSTALL_CLI_TOOLS=1\033[0m) ...\n'
   "$INSTALL_DIR/tools/install-tools.sh"
+elif [ -t 0 ] && [ -x "$INSTALL_DIR/tools/install-tools-tui.sh" ]; then
+  printf '\033[38;2;70;140;255m[info]\033[0m  Install or update the CLI tools now? [\033[1mY\033[0m/n] '
+  read -r reply || reply="n"
+  case "$reply" in
+    [nN]*)
+      info "Skipping CLI tools. You can install them any time with:"
+      code "$INSTALL_DIR/tools/install-tools-tui.sh"
+      ;;
+    *)
+      "$INSTALL_DIR/tools/install-tools-tui.sh"
+      ;;
+  esac
 else
-  echo ""
   info "To also install the CLI tools (kubectl-mtv, kubectl-metrics, etc.):"
   code "INSTALL_CLI_TOOLS=1 bash \"$INSTALL_DIR/install.sh\""
   info "Or run directly:"

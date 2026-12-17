@@ -27,7 +27,9 @@ curl -sSL  https://raw.githubusercontent.com/kubev2v/mtv-skills/main/SHA256SUMS 
 bash install.sh && rm install.sh
 ```
 
-The installer opens a menu and links the skills you mark into `~/.agents/skills`.
+The installer opens a menu and links the skills you mark into `~/.agents/skills`,
+then asks whether to install or update the CLI tools (answering yes opens a
+second menu to install/remove them).
 
 For removal and other options see [docs/install.md](docs/install.md).
 
