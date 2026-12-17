@@ -51,7 +51,7 @@ Troubleshoots stuck VMs and migrations in OpenShift Virtualization and MTV/Forkl
 
 ### [mtv-test](../skills/mtv-test/SKILL.md)
 
-Generates human-followable markdown e2e test docs for MTV/Forklift bugs and features (numbered steps, `oc mtv` commands, expected output inline), then runs them on request and writes a run-summary report.
+Generates human-followable markdown e2e test docs for MTV/Forklift bugs and features (numbered steps, `oc mtv` commands, expected output inline), then runs them on request, logging each command and its output to a run log and writing a run-summary report.
 
 **When used:** The user wants to create a test, verify a bug fix, or build an e2e verification test.
 **Triggered by:** "write a test for MTV-4911", "create a test", "test this bug fix", or any Jira ticket (MTV-NNN) mentioned together with testing.
