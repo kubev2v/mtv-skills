@@ -20,7 +20,8 @@ and judges the result against the expected output.
 
 **Reference examples** (in this skill under `examples/`):
 - `examples/test-mtv-4874.md` — a complete test doc
-- `examples/test-mtv-4874-run-2026-12-16-15.md` — a run-summary report produced after a run
+- `examples/test-mtv-4874-log-2026-12-16-15-11.md` — a run log produced during a run
+- `examples/test-mtv-4874-run-2026-12-16-15-11.md` — a run-summary report produced after a run
 
 ---
 
@@ -204,22 +205,31 @@ ceremony: done means the user is happy with the doc.
 
 **When the user asks the agent to run the test**, follow the doc step by step:
 
-1. Execute each section's commands in order, capturing output.
-2. Compare actual output to the expected output shown in the doc. For judgment
+1. **Create a run log** next to the test doc at the start of the run:
+   `<test-file-base>-log-<YYYY-MM-DD>-<HH>-<MM>.md`, all lowercase — identical base
+   name as the test file plus `-log-<date>-<hour>-<minute>` and a `.md` extension
+   (e.g. `test-mtv-4874.md` → `test-mtv-4874-log-2026-12-16-15-11.md`). Use the
+   same `<YYYY-MM-DD>-<HH>-<MM>` timestamp as the run-summary report. Append to the
+   log **as you go** — do not reconstruct it from memory at the end of the run.
+2. Execute each section's commands in order, capturing output, and log every
+   command and its output to the run log (see the log format below).
+3. Compare actual output to the expected output shown in the doc. For judgment
    calls, apply human judgment and say so explicitly.
-3. If a step fails, stop (unless the user asked to continue), report which step
-   failed and why, and ask how to proceed.
-4. Leave resources in place for inspection unless the user asks to clean up (then
+4. If a step fails, stop (unless the user asked to continue), report which step
+   failed and why, and ask how to proceed. Log the failure and the decision in
+   the run log as well.
+5. Leave resources in place for inspection unless the user asks to clean up (then
    run the doc's cleanup section).
-5. **Write a run-summary report** next to the test doc:
-   `<test-file-base>-run-<YYYY-MM-DD>-<HH>.md`, all lowercase — identical base name
-   as the test file plus `-run-<date>-<hour>` (e.g. `test-mtv-4874.md` →
-   `test-mtv-4874-run-2026-12-16-15.md`). Mandatory structure:
+6. **Write a run-summary report** next to the test doc:
+   `<test-file-base>-run-<YYYY-MM-DD>-<HH>-<MM>.md`, all lowercase — identical base name
+   as the test file plus `-run-<date>-<hour>-<minute>` (e.g. `test-mtv-4874.md` →
+   `test-mtv-4874-run-2026-12-16-15-11.md`). Mandatory structure:
 
 ````markdown
-# MTV-<number> — <summary> — run summary — <YYYY-MM-DD HH:00>
+# MTV-<number> — <summary> — run summary — <YYYY-MM-DD HH:MM>
 
 Run of `<test-file>` against cluster `<api-url>`. Run window: <start>–<end>.
+Full transcript with per-command notes: `<test-file-base>-log-<YYYY-MM-DD>-<HH>-<MM>.md`.
 
 <Environment notes: env var sources, fresh namespaces or not, deviations from the doc.>
 
@@ -235,5 +245,59 @@ Run of `<test-file>` against cluster `<api-url>`. Run window: <start>–<end>.
 
 <What was/ wasn't deleted; how to delete what remains.>
 ````
+
+The run log is a markdown file and a chronological transcript:
+one segment per step, with the bash command in a ```bash block, its output in a
+```text block, and a short expected-vs-actual text underneath. Mandatory structure:
+
+````markdown
+# MTV-<number> — <summary> — run log — <YYYY-MM-DD HH:MM>
+
+Run of `<test-file>` against cluster `<api-url>`. Run window: <start>–<end>.
+
+## Step 1 — <step title>
+
+```bash
+<exact command as run>
+```
+
+```text
+<actual output, verbatim — trim to the relevant lines if huge, and note the trim>
+```
+
+- expected: <what the doc said to expect>
+- actual:   <what actually happened, one line>
+- meaning:  <PASS/FAIL + one line on what the result tells us>
+
+## Step 2 — <step title>
+
+```bash
+<exact command as run>
+```
+
+```text
+<actual output>
+```
+
+- expected: ...
+- actual:   ...
+- meaning:  ...
+````
+
+Rules for the log:
+
+- **Append as you go** — write each entry right after the command runs, not from
+  memory at the end.
+- **Commands verbatim** — log the exact command line as executed, with env var
+  *names* (never secret *values*).
+- **Output verbatim** — paste real output in a ```text block; if it is huge, trim
+  to the relevant lines and say so (`> output trimmed: ...`).
+- **One expected / actual / meaning bullet list per step** — keep each to one
+  line. `meaning` states PASS/FAIL and what the result implies
+  (e.g. "provider auth works, safe to proceed").
+- **Log failures and deviations too** — a failed command, a retry, or a deviation
+  from the doc gets an entry, not just the happy path.
+- The run log is the raw evidence; the run summary is the verdict. The summary's
+  results table should be derivable from the log.
 
 Report results honestly — if a step failed or was skipped, the table says so.
