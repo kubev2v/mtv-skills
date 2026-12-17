@@ -27,9 +27,9 @@ present), then opens a menu of skills to link into `~/.agents/skills`.
 
 Run the same command again any time to update. The menu is shown on every run.
 
-## CLI Plugin Prerequisites
+## CLI Tools Prerequisites
 
-Several skills use `oc` plugins for querying metrics, managing migrations, and
+Several skills use `oc` CLI tools for querying metrics, managing migrations, and
 inspecting cluster resources. The secure installer downloads version-pinned
 binaries, verifies SHA256 checksums, installs to `~/.local/bin`, and creates
 shell completion helpers.
@@ -62,8 +62,8 @@ oc metrics --help
 oc debug-queries --help
 ```
 
-The **mcp-setup** skill can guide you through installation interactively. Just ask
-your agent: *"Install the CLI plugins so I can use these tools."*
+The **cli-tools-setup** skill can guide you through installation interactively. Just ask
+your agent: *"Install the CLI tools so I can use these tools."*
 
 ## Removal
 
@@ -75,7 +75,7 @@ To remove the links without a menu:
 **User-wide:**
 
 ```bash
-for skill in check-ceph-health check-ocp-health debug-ceph govc-vsphere kubectl-mtv kubectl-virt mcp-setup mtv-test observe-metrics troubleshoot-virt; do
+for skill in cli-tools-setup check-ceph-health check-ocp-health debug-ceph govc-vsphere kubectl-mtv kubectl-virt mtv-test observe-metrics troubleshoot-virt; do
   rm -f ~/.agents/skills/"$skill"
 done
 ```
@@ -84,7 +84,7 @@ done
 
 ```bash
 # From inside the target project directory
-for skill in check-ceph-health check-ocp-health debug-ceph govc-vsphere kubectl-mtv kubectl-virt mcp-setup mtv-test observe-metrics troubleshoot-virt; do
+for skill in cli-tools-setup check-ceph-health check-ocp-health debug-ceph govc-vsphere kubectl-mtv kubectl-virt mtv-test observe-metrics troubleshoot-virt; do
   rm -f .agents/skills/"$skill"
 done
 ```
