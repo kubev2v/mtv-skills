@@ -2,6 +2,17 @@
 
 Use these `oc mtv create provider` command blocks in test docs. Pick the block that
 matches the provider type. Default to `--provider-insecure-skip-tls` for lab clusters.
+
+These blocks are sensible defaults, not an exhaustive flag list. If the test
+scenario requires fields not shown here (e.g. `--esxi-clone-method` for vSphere,
+`--hyperv-management-type` or `--smb-user`/`--smb-password` for HyperV,
+`--azure-snapshot-resource-group` / `--azure-snapshot-sku` for Azure,
+`--secret` to reference an existing credentials
+secret, ...), run `oc mtv create provider --help`
+to discover the full set of flags for the provider type, and add the needed flags to
+the command in the doc. When you add non-default flags, note why in the doc (a
+one-line comment or a sentence in Prerequisites) so the human reviewer knows it is
+intentional.
 For verified TLS, pass `--cacert @<file>` instead (note the `@` prefix — the CLI
 loads the certificate from the file). Obtain the CA certificate out-of-band, e.g.
 from the vCenter UI or the RHV engine PKI page — never fetch and trust it blindly

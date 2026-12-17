@@ -184,6 +184,9 @@ Rules for the doc:
 - **Providers**: use the commands in [ref-providers.md](ref-providers.md). Default
   to `--provider-insecure-skip-tls` for lab clusters; show `--cacert <file>` as the
   alternative for verified TLS. Never fetch certificates with helper functions.
+  The blocks in ref-providers.md are defaults, not the full flag set — if the test
+  scenario requires special provider fields, run `oc mtv create provider --help` to
+  discover the additional options and add them to the command, noting why in the doc.
 - **No automation scaffolding**: no `set -euo pipefail`, no `trap`, no helper
   functions, no exit codes, no "TEST PASSED/FAILED" banner logic. The doc is read
   and run by a human (or the agent) following it line by line.
