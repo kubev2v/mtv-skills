@@ -63,6 +63,7 @@ See [docs/skills.md](docs/skills.md) for a full list of skills with descriptions
 | **[docs/install.md](docs/install.md)** | Full installation and removal instructions |
 | **[docs/create-providers-cli.md](docs/create-providers-cli.md)** | Creating MTV source providers using `oc mtv` |
 | **[skills/mtv-test/examples/test-mtv-4874.md](skills/mtv-test/examples/test-mtv-4874.md)** | Human-followable test doc example (with run-log and run-summary examples) |
+| **[skills/mtv-test/examples/test-smoke-vmware-migration.md](skills/mtv-test/examples/test-smoke-vmware-migration.md)** | Smoke-test doc example — cold migration of one small VM (with run-log and run-summary examples) |
 
 ## License
 

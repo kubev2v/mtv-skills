@@ -22,6 +22,9 @@ and judges the result against the expected output.
 - `examples/test-mtv-4874.md` — a complete test doc
 - `examples/test-mtv-4874-log-2026-12-16-15-11.md` — a run log produced during a run
 - `examples/test-mtv-4874-run-2026-12-16-15-11.md` — a run-summary report produced after a run
+- `examples/test-smoke-vmware-migration.md` — a smoke-test doc example (full cold migration of one small VM)
+- `examples/test-smoke-vmware-migration-log-2026-12-17-09-50.md` — its run log
+- `examples/test-smoke-vmware-migration-run-2026-12-17-09-50.md` — its run summary
 
 ---
 
