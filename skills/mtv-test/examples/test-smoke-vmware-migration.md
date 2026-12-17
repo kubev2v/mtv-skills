@@ -142,8 +142,8 @@ off.)
 ## Cleanup
 
 ```bash
-oc delete plan smoke-plan -n "$NS"
-oc delete provider vsphere host -n "$NS"
+oc mtv delete plan --name smoke-plan -n "$NS"
+oc mtv delete provider --name vsphere,host -n "$NS"
 oc delete vm "${VM}" -n "$NS"
 oc delete pvc --all -n "$NS"
 oc delete namespace "$NS"

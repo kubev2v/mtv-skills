@@ -32,8 +32,8 @@ Observed VM phase sequence (polled, phases between polls may be missed): `Conver
 Not run (left in place for inspection). To clean up:
 
 ```bash
-oc delete plan smoke-plan -n smoke
-oc delete provider vsphere host -n smoke
+oc mtv delete plan --name smoke-plan -n smoke
+oc mtv delete provider --name vsphere,host -n smoke
 oc delete vm smoke-test-vm -n smoke
 oc delete pvc --all -n smoke
 oc delete namespace smoke
