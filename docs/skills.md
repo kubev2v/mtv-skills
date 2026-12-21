@@ -76,6 +76,16 @@ Manages VMware vSphere virtual machines using the `govc` CLI — create, clone, 
 
 ---
 
+### [reinstall-mtv](../skills/reinstall-mtv/SKILL.md)
+
+Cleans an existing MTV/Forklift installation off an OpenShift cluster and reinstalls it from a build (Konflux FBC `on-pr-*`) index image. Phase 1 checks whether MTV is installed and removes it, with MTV-specific removal gotchas (deletion order, finalizers, broken catalogs blocking OLM); Phase 2 redeploys MTV from the build image via CatalogSource → Subscription → ForkliftController CR. Phase 2 is written as human-followable numbered steps with expected output inline.
+
+**When used:** The user wants to wipe and reinstall MTV, deploy a custom/PR MTV build, or reinstall MTV cleanly on a cluster.
+**Triggered by:** "reinstall MTV", "clean and reinstall MTV", "deploy MTV from this build image", "remove MTV completely".
+
+
+---
+
 ### [kubectl-mtv](../skills/kubectl-mtv/SKILL.md)
 
 Runs end-to-end VM migrations from vSphere, oVirt, OpenStack, OVA, EC2, or HyperV into OpenShift Virtualization (KubeVirt) using the `oc mtv` CLI.

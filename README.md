@@ -18,6 +18,7 @@ Just open a chat and ask. Here's one high-impact example per skill:
 | *"Ceph is full — run ceph commands and reclaim stuck PVs"* | **debug-ceph** |
 | *"Install the CLI tools so I can use these tools"* | **cli-tools-setup** |
 | *"Write a test for MTV-4911"* | **mtv-test** |
+| *"Wipe MTV and reinstall it from this PR build image"* | **reinstall-mtv** |
 
 ## Quick Start
 
