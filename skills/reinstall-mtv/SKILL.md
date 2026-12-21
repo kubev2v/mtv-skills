@@ -180,6 +180,24 @@ Expected: `forklift-controller` CR exists, all pods `Running`, CSV phase `Succee
 
 ---
 
+## Using an index image built from source (upstream dev builds)
+
+The same Phase 2 flow works for an index image built from a source checkout of the operator
+(e.g. the forklift Makefile). Differences:
+
+- **Push order**: push the bundle image first, then the index image — the index references
+  the bundle as a build input, so an index pushed before its bundle installs nothing pullable.
+- **Channel**: upstream dev catalogs publish a `development` channel, not `release-vX.Y` —
+  step 2.3 prints it; use that.
+- **Namespace**: use `NS=konveyor-forklift`, not `openshift-mtv`.
+- **Pullability**: the cluster must be able to pull the registry/org used at build time;
+  for a private registry, add a pull secret to `openshift-marketplace` (and to the operand
+  namespace) before creating the CatalogSource.
+- **No IDMS needed**: dev images reference their registry directly; the IDMS note below is
+  specific to Konflux builds that digest-pin operand images on internal registries.
+- **Version**: dev builds often use a placeholder version (e.g. 99.0.0); judge success by CSV
+  phase `Succeeded`, not by the version string.
+
 ## IDMS note (Konflux build images)
 
 Konflux FBC images pin operand images by digest on internal registries. OpenShift needs an
