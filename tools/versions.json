@@ -1,6 +1,6 @@
 {
   "kubectl-mtv": {
-    "version": "v0.3.41",
+    "version": "v0.3.43",
     "repo": "yaacov/kubectl-mtv",
     "binary_name": "kubectl-mtv",
     "archive_format": "tar.gz",
@@ -13,20 +13,20 @@
     ],
     "assets": {
       "darwin-amd64": {
-        "url": "https://github.com/yaacov/kubectl-mtv/releases/download/v0.3.41/kubectl-mtv-v0.3.41-darwin-amd64.tar.gz",
-        "sha256": "2d744c227bfb5de9299d11cdcfa11867294f6986ca9a6619aa29433790418085"
+        "url": "https://github.com/yaacov/kubectl-mtv/releases/download/v0.3.43/kubectl-mtv-v0.3.43-darwin-amd64.tar.gz",
+        "sha256": "4bd8c7c98fba116d4f0b1fbf761e30607fc3aeb4b49266d18ec7ee0dca500854"
       },
       "darwin-arm64": {
-        "url": "https://github.com/yaacov/kubectl-mtv/releases/download/v0.3.41/kubectl-mtv-v0.3.41-darwin-arm64.tar.gz",
-        "sha256": "9e8d3227f38dcb0f227c11020463bc3feb20c58a6d80567df5c5db6d51dd1f77"
+        "url": "https://github.com/yaacov/kubectl-mtv/releases/download/v0.3.43/kubectl-mtv-v0.3.43-darwin-arm64.tar.gz",
+        "sha256": "426e5e6c1d78aa82e029c9232eb08ba69d9b680c9489f512e3ffc8685415eb3e"
       },
       "linux-amd64": {
-        "url": "https://github.com/yaacov/kubectl-mtv/releases/download/v0.3.41/kubectl-mtv-v0.3.41-linux-amd64.tar.gz",
-        "sha256": "cea38f3453561b6fe027e5b23b3d413764a49372ec7182ec2cfbe42f9ee49c9d"
+        "url": "https://github.com/yaacov/kubectl-mtv/releases/download/v0.3.43/kubectl-mtv-v0.3.43-linux-amd64.tar.gz",
+        "sha256": "389526c695b7ab77c45bfc8191eac6a44ad9e2f65701002b298ca139936092cb"
       },
       "linux-arm64": {
-        "url": "https://github.com/yaacov/kubectl-mtv/releases/download/v0.3.41/kubectl-mtv-v0.3.41-linux-arm64.tar.gz",
-        "sha256": "e4b1cf4281470352c9aab9496691db6092d38bcc4da086c37ee275aedbb66d70"
+        "url": "https://github.com/yaacov/kubectl-mtv/releases/download/v0.3.43/kubectl-mtv-v0.3.43-linux-arm64.tar.gz",
+        "sha256": "3f13ce42a081de2d783cbea82d8a53eb022a211c96ae8f0643fcc46b8b8f5a51"
       }
     }
   },
