@@ -234,7 +234,7 @@ ceremony: done means the user is happy with the doc.
 ````markdown
 # MTV-<number> — <summary> — run summary — <YYYY-MM-DD HH:MM>
 
-Run of `<test-file>` against cluster `<api-url>`. Run window: <start>–<end>.
+Run of `<test-file>` against cluster `<cluster-api-url>` (sanitized). Run window: <start>–<end>.
 Full transcript with per-command notes: `<test-file-base>-log-<YYYY-MM-DD>-<HH>-<MM>.md`.
 
 <Environment notes: env var sources, fresh namespaces or not, deviations from the doc.>
@@ -259,7 +259,8 @@ one segment per step, with the bash command in a ```bash block, its output in a
 ````markdown
 # MTV-<number> — <summary> — run log — <YYYY-MM-DD HH:MM>
 
-Run of `<test-file>` against cluster `<api-url>`. Run window: <start>–<end>.
+Run of `<test-file>` against cluster `<cluster-api-url>`. Run window: <start>–<end>.
+(URLs and local file paths are sanitized per the "Sanitize printouts" rule.)
 
 ## Step 1 — <step title>
 
@@ -298,6 +299,18 @@ Rules for the log:
   *names* (never secret *values*).
 - **Output verbatim** — paste real output in a ```text block; if it is huge, trim
   to the relevant lines and say so (`> output trimmed: ...`).
+- **Sanitize printouts** — before writing any command, output, or note into the
+  log or the run summary, strip or replace:
+  - URLs and hostnames (cluster API URLs, inventory/route URLs, `*.apps.*`
+    domains, vSphere/oVirt/OpenStack endpoints) with a placeholder such as
+    `<cluster-api-url>` / `<inventory-url>`.
+  - Local file paths (home directories, repo checkouts, kubeconfig paths, temp
+    dirs) with a placeholder such as `<path>` / `<repo>`.
+  Keep enough context to understand the step — the placeholder should say what
+  kind of thing it was, not just that something was removed. Commands are still
+  logged exactly as executed; only values pasted into the markdown are
+  sanitized. This applies equally to the run-summary report and to any notes
+  copied into it.
 - **One expected / actual / meaning bullet list per step** — keep each to one
   line. `meaning` states PASS/FAIL and what the result implies
   (e.g. "provider auth works, safe to proceed").
