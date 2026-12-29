@@ -7,6 +7,16 @@ description: Use govc to manage VMware vSphere virtual machines. Use this skill 
 
 `govc` is a CLI built on the govmomi Go library for automating VMware vSphere operations.
 
+## Safety Rule
+
+**State-changing vSphere operations require explicit user approval before you
+run them**: removing/creating/reverting snapshots (including `snapshot.remove
+'*'`), setting/unsetting VM configuration (`vm.change`, CBT, ExtraConfig,
+hardware/disk changes), and power operations. Read-only commands (`vm.info`,
+`snapshot.tree`, `find`, `object.collect`, ...) are fine. When following a test
+doc, approval covers only the mutating steps written in the doc — anything
+improvised beyond it means stop and ask.
+
 ## Installation
 
 > Installation methods, PATH setup, and verification: [ref-install.md](ref-install.md)
@@ -128,6 +138,61 @@ govc snapshot.revert -vm my-vm before-update   # revert to snapshot
 govc snapshot.remove -vm my-vm before-update   # delete snapshot
 govc snapshot.remove -vm my-vm '*'             # remove all snapshots
 ```
+
+## Changed Block Tracking (CBT)
+
+CBT (`config.changeTrackingEnabled`) is required for vSphere **warm migrations**
+(MTV fails plan validation with `VMMissingChangedBlockTracking` without it).
+
+> ⚠️ Per the Safety Rule: enabling CBT is a VM-configuration change — get
+> explicit user approval before running the script below.
+
+**1. Check for snapshots.** CBT must be enabled *before* snapshots exist —
+enabling it on a VM that already has snapshots can yield incorrect
+changed-area data without an error:
+
+```bash
+govc snapshot.tree -vm my-vm   # must be empty
+```
+
+If any snapshot exists, **stop**: get explicit user approval (**Safety Rule**)
+and remove them with `govc snapshot.remove -vm my-vm '*'` **before** enabling
+CBT. Do not assume removing snapshots after enablement repairs tracking —
+verify the CBT state afterwards and re-check with a fresh warm-migration
+validation. Note snapshots also block warm migrations (`VMHasSnapshots`).
+
+**2. Check the current CBT state.** Find the MoRef first, then query it —
+use the MoRef the first command returns, and reject an empty/null result:
+
+```bash
+MOREF=$(govc vm.info -json my-vm | jq -r '.virtualMachines[0].self.value // .VirtualMachines[0].Self.Value')
+[ -n "$MOREF" ] && [ "$MOREF" != "null" ] || { echo "MoRef not found" >&2; exit 1; }
+govc object.collect -s "VirtualMachine:$MOREF" config.changeTrackingEnabled
+```
+
+**3. Enable CBT with the bundled script** — [enable_cbt.py](enable_cbt.py).
+It uses the same `GOVC_*` env vars as govc, is idempotent (prints the current
+state and exits without reconfiguring if already enabled), and works on a
+powered-on or powered-off VM. Run it with its full path — the skill directory,
+the one containing this SKILL.md (e.g. `~/.agents/skills/govc-vsphere`):
+
+```bash
+python3 -c "import pyVmomi" 2>/dev/null || python3 -m pip install pyvmomi
+# if that fails with "No module named pip": python3 -m ensurepip --default-pip
+python3 <skill-dir>/enable_cbt.py my-vm
+```
+
+```text
+my-vm: config.changeTrackingEnabled = False
+CBT enabled on my-vm: config.changeTrackingEnabled = True
+```
+
+**4. Verify** with the `object.collect` check from step 2 (must print `true`).
+
+> ⚠️ **Do not use the `cbt.enable` ExtraConfig recipe**
+> (`govc vm.change -vm my-vm -e cbt.enable=true` + power cycle) — it does
+> **not** flip `config.changeTrackingEnabled` through vCenter (verified on
+> vCenter 8 / govc 0.56.2), and `govc vm.change` has no CBT flag.
 
 ## Disk Management
 
