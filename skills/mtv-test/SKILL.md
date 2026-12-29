@@ -196,6 +196,10 @@ Rules for the doc:
   namespaces/providers across tests.
 - **Cleanup section last**, with the exact commands to delete everything the test
   created. The human (or agent) runs it when done, not automatically.
+- **Never bypass tool safety defaults in cleanup commands**: use the tools'
+  default behavior (e.g. `oc mtv delete plan` archives first to preserve
+  history — do **not** add `--skip-archive`) unless the user explicitly
+  asks for the override.
 - **Simple commands only** — if a step needs more than a few lines of shell, it is
   too complex; restructure or split it.
 - Number sections sequentially; section titles say what they do ("Create the
